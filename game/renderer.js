@@ -514,7 +514,7 @@ export class TownRenderer {
     const scale = CHAR_PIXEL_SCALE;
     const dw = clip.fw * scale;
     const dh = clip.fh * scale;
-    const hoverBob = ch.isFlying ? Math.sin(this.clock * 7 + ch.x) * 4 - 12 : 0;
+    const hoverBob = ch.isFlying ? Math.sin(this.clock * 6 + ch.bobPhase) * 4 - 12 : 0;
     const dx = Math.round(ch.x - clip.px * scale);
     const dy = Math.round(ch.y - clip.py * scale + hoverBob);
 
@@ -913,7 +913,7 @@ export class TownRenderer {
     const img = this.assets.get(ch.thoughtIcon);
     if (!img) return;
     const bx = ch.x + 18;
-    const by = ch.y - (hasPlumbob ? 86 : 64) + Math.sin(this.clock * 3.5 + ch.x) * 2.5;
+    const by = ch.y - (hasPlumbob ? 86 : 64) + Math.sin(this.clock * 3.2 + ch.bobPhase) * 2.5;
     ctx.save();
     ctx.fillStyle = "rgba(252, 246, 232, 0.94)";
     ctx.strokeStyle = "rgba(86, 64, 42, 0.7)";

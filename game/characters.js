@@ -395,6 +395,7 @@ export class Character {
     this.knockVy = 0;
     this.pendingMoveDone = null;
     this.bodyRadius = def.isFlying ? 0 : def.sprite === "golem" ? 24 : def.sprite === "orc" ? 20 : def.sprite === "slime" ? 14 : 17;
+    this.bobPhase = Math.random() * Math.PI * 2;
     this.facingLockTimer = 0;
     this.smoothVx = 0;
     this.smoothVy = 0;
