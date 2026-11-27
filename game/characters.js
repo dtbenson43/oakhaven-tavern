@@ -1,6 +1,6 @@
 // Oakhaven Inhabitants — Sims-Style Character State, Needs, Speech/Thought Bubbles & Autonomous AI
 
-import { TILE_SIZE, WAYPOINTS, findTilePath } from "./mapData.js";
+import { TILE_SIZE, WAYPOINTS, findTilePath, hasWalkableLineOfSight } from "./mapData.js";
 import {
   DEFAULT_CHAR_FOOT_RADIUS,
   isPointClear,
@@ -425,6 +425,7 @@ export class Character {
     this.smoothVx = 0;
     this.smoothVy = 0;
     this.stuckTimer = 0;
+    this._repathCooldown = 0;
     this._lastProgX = this.x;
     this._lastProgY = this.y;
     this._avoidSide = 1;
@@ -789,12 +790,10 @@ export class Character {
         }
       }
 
-      // Skip intermediate sub-tile waypoint cleanly if sidestepping around an NPC carried us right past it
-      if (this.path.length > 1 && dist < 38) {
+      // Skip intermediate sub-tile waypoint ONLY when we actually have clear obstacle-free LOS to the next waypoint!
+      if (this.path.length > 1 && dist < 34) {
         const next2 = this.path[1];
-        const segX = next2.col * TILE_SIZE - tx;
-        const segY = next2.row * TILE_SIZE - ty;
-        if (dist < 20 || dx * segX + dy * segY < 0) {
+        if (hasWalkableLineOfSight(map, this.x / TILE_SIZE, this.y / TILE_SIZE, next2.col, next2.row)) {
           this.path.shift();
           return;
         }
@@ -834,20 +833,28 @@ export class Character {
           vy *= cap;
         }
 
-        // Track stuck-progress when encountering another character in a tight choke point
-        if (avoid.blocked) {
-          const moved = Math.hypot(this.x - this._lastProgX, this.y - this._lastProgY);
-          if (moved > 10) {
-            this.stuckTimer = Math.max(0, this.stuckTimer - dt * 2);
-            this._lastProgX = this.x;
-            this._lastProgY = this.y;
-          } else {
-            this.stuckTimer += dt;
-          }
-        } else {
+        if (this._repathCooldown > 0) this._repathCooldown = Math.max(0, this._repathCooldown - dt);
+
+        // Track net progress along path; if snagged on a prop/wall corner or knocked off-path, auto-repath cleanly!
+        const moved = Math.hypot(this.x - this._lastProgX, this.y - this._lastProgY);
+        if (moved > 10) {
           this.stuckTimer = Math.max(0, this.stuckTimer - dt * 2.5);
           this._lastProgX = this.x;
           this._lastProgY = this.y;
+        } else {
+          this.stuckTimer += dt;
+          if (!avoid.blocked && this.stuckTimer > 0.65 && this._repathCooldown <= 0) {
+            const goal = this.path[this.path.length - 1];
+            const fresh = findTilePath(map, this.x / TILE_SIZE, this.y / TILE_SIZE, goal.col, goal.row);
+            if (fresh.length > 0) {
+              fresh[fresh.length - 1] = goal;
+              this.path = fresh;
+            }
+            this.stuckTimer = 0;
+            this._repathCooldown = 0.9;
+            this._lastProgX = this.x;
+            this._lastProgY = this.y;
+          }
         }
 
         this.x += vx * dt;

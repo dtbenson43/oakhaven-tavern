@@ -964,9 +964,10 @@ export function createTownMap() {
 }
 
 // Prop-aware line-of-sight check so smoothed A* diagonals never slice through tables, pillars, or corners!
-function hasWalkableLineOfSight(map, c0, r0, c1, r1) {
+// Uses radius >= DEFAULT_CHAR_FOOT_RADIUS + 1.0 (14px) so planned lines strictly clear resolveEntityCollisions (13px).
+export function hasWalkableLineOfSight(map, c0, r0, c1, r1) {
   const dist = Math.hypot(c1 - c0, r1 - r0);
-  const steps = Math.max(2, Math.ceil(dist * 6));
+  const steps = Math.max(2, Math.ceil(dist * 8));
   const useLegacy = Boolean(map.disablePropCollisions);
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
@@ -982,7 +983,7 @@ function hasWalkableLineOfSight(map, c0, r0, c1, r1) {
         }
       }
     } else {
-      if (!isPointClear(map, c * TILE_SIZE, r * TILE_SIZE, 12.5)) {
+      if (!isPointClear(map, c * TILE_SIZE, r * TILE_SIZE, DEFAULT_CHAR_FOOT_RADIUS + 1.0)) {
         return false;
       }
     }
@@ -1025,7 +1026,7 @@ export function findTilePath(map, startCol, startRow, goalCol, goalRow) {
     if (useLegacy) return Boolean(map.walkable[sr]?.[sc]);
     const wx = (sc + 0.5) * cellPx;
     const wy = (sr + 0.5) * cellPx;
-    return isPointClear(map, wx, wy, 11.5);
+    return isPointClear(map, wx, wy, DEFAULT_CHAR_FOOT_RADIUS + 0.5);
   };
 
   // Snap goal cleanly outside any solid prop collider first

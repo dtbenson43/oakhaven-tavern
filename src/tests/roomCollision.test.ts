@@ -229,4 +229,31 @@ describe("Oakhaven Room Architecture & Prop Collision Physics", () => {
     expect(stationary.aDist).toBeLessThan(20);
     expect(stationary.clips).toBe(0);
   });
+
+  it("routes Guard Marcus cleanly into the Tavern from patrol_ne, road_east, and the Market Stall pocket without getting stuck", () => {
+    const map = createTownMap();
+    const def = CHARACTER_DEFS.find((d: { id: string }) => d.id === "marcus")!;
+    const starts: [string, { col: number; row: number }][] = [
+      ["patrol_ne", WAYPOINTS.patrol_ne],
+      ["road_east", WAYPOINTS.road_east],
+      ["stall_pocket", { col: 25.6, row: 16.9 }],
+    ];
+    for (const [label, start] of starts) {
+      const marcus = new Character({ ...def, startsHidden: false });
+      marcus.x = start.col * TILE_SIZE;
+      marcus.y = start.row * TILE_SIZE;
+      marcus.visible = true;
+      marcus.scripted = true;
+      marcus.moveToWaypoint(map, "tavern_door_inside", 1.48);
+      for (let f = 0; f < 360 && marcus.path.length > 0; f++) {
+        marcus.update(1 / 30, map, { clips: {} }, [marcus]);
+      }
+      expect(marcus.path.length, `Marcus from ${label} should reach tavern_door_inside`).toBe(0);
+      const dist = Math.hypot(
+        marcus.x - WAYPOINTS.tavern_door_inside.col * TILE_SIZE,
+        marcus.y - WAYPOINTS.tavern_door_inside.row * TILE_SIZE,
+      );
+      expect(dist, `Marcus from ${label} distance to doorway`).toBeLessThan(20);
+    }
+  });
 });
