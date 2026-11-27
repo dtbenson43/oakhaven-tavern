@@ -156,4 +156,77 @@ describe("Oakhaven Room Architecture & Prop Collision Physics", () => {
     expect(map.terrainWalkable[16][4]).toBe(false);
     expect(map.terrainWalkable[15][2]).toBe(true);
   });
+
+  it("smoothly resolves exact head-on opposite-direction NPC encounters (horizontal, vertical, 1-tile bridge & stationary blocker)", () => {
+    const map = createTownMap();
+    const mk = (id: string, col: number, row: number) => {
+      const def = CHARACTER_DEFS.find((d: { id: string }) => d.id === id) || CHARACTER_DEFS[0];
+      const ch = new Character({ ...def, startsHidden: false });
+      ch.x = col * TILE_SIZE;
+      ch.y = row * TILE_SIZE;
+      ch.visible = true;
+      ch.scripted = true;
+      return ch;
+    };
+
+    const runPair = (
+      aStart: [number, number],
+      aGoal: [number, number],
+      bStart: [number, number],
+      bGoal: [number, number] | null,
+      maxSteps = 320,
+    ) => {
+      const a = mk("maren", aStart[0], aStart[1]);
+      const b = mk("tomas", bStart[0], bStart[1]);
+      const pair = [a, b];
+      a.moveToWaypoint(map, { col: aGoal[0], row: aGoal[1] }, 1.0);
+      if (bGoal) b.moveToWaypoint(map, { col: bGoal[0], row: bGoal[1] }, 1.0);
+      const dt = 1 / 30;
+      let clips = 0;
+      for (let f = 0; f < maxSteps; f++) {
+        a.update(dt, map, { clips: {} }, pair);
+        b.update(dt, map, { clips: {} }, pair);
+        resolveCharacterSeparation(pair, map, dt);
+        clips += auditCharacterPropOverlaps(pair, map, 2.5).length;
+        if (a.path.length === 0 && (!bGoal || b.path.length === 0)) break;
+      }
+      return {
+        aDist: Math.hypot(a.x - aGoal[0] * TILE_SIZE, a.y - aGoal[1] * TILE_SIZE),
+        bDist: bGoal ? Math.hypot(b.x - bGoal[0] * TILE_SIZE, b.y - bGoal[1] * TILE_SIZE) : 0,
+        aDone: a.path.length === 0,
+        bDone: !bGoal || b.path.length === 0,
+        clips,
+      };
+    };
+
+    // 1. Exact collinear horizontal head-on on Market Road (dy === 0)
+    const horiz = runPair([14.0, 15.6], [20.0, 15.6], [20.0, 15.6], [14.0, 15.6]);
+    expect(horiz.aDone).toBe(true);
+    expect(horiz.bDone).toBe(true);
+    expect(horiz.aDist).toBeLessThan(20);
+    expect(horiz.bDist).toBeLessThan(20);
+    expect(horiz.clips).toBe(0);
+
+    // 2. Exact collinear vertical head-on on Tavern Central Runner (dx === 0)
+    const vert = runPair([18.0, 10.5], [18.0, 5.5], [18.0, 5.5], [18.0, 10.5]);
+    expect(vert.aDone).toBe(true);
+    expect(vert.bDone).toBe(true);
+    expect(vert.aDist).toBeLessThan(20);
+    expect(vert.bDist).toBeLessThan(20);
+    expect(vert.clips).toBe(0);
+
+    // 3. Narrow 1-tile Brookside Bridge exact head-on crossing (dy === 0)
+    const bridge = runPair([1.3, 15.5], [5.5, 15.5], [5.5, 15.5], [1.3, 15.5]);
+    expect(bridge.aDone).toBe(true);
+    expect(bridge.bDone).toBe(true);
+    expect(bridge.aDist).toBeLessThan(20);
+    expect(bridge.bDist).toBeLessThan(20);
+    expect(bridge.clips).toBe(0);
+
+    // 4. Walking straight past a stationary NPC blocking the road
+    const stationary = runPair([14.5, 15.6], [19.5, 15.6], [17.0, 15.6], null);
+    expect(stationary.aDone).toBe(true);
+    expect(stationary.aDist).toBeLessThan(20);
+    expect(stationary.clips).toBe(0);
+  });
 });

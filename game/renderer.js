@@ -1,6 +1,6 @@
 // Oakhaven Canvas 2D Renderer — Pre-baked Terrain, Y-Sorted Pixel Sprites, Plumbob, Lighting, Ambient Particles & Debug Overlays
 
-import { TILE_SIZE, ZONES } from "./mapData.js";
+import { TILE_SIZE, ZONES, isMeadowWaterKey } from "./mapData.js";
 import {
   SUB_TILE,
   DEFAULT_CHAR_FOOT_RADIUS,
@@ -27,6 +27,16 @@ function getWallTileSortY(key, r) {
   return null;
 }
 
+function isWaterTileKey(key) {
+  if (!key) return false;
+  if (isMeadowWaterKey(key)) return true;
+  if (key.startsWith("g_tile_")) {
+    const n = Number(key.slice(7));
+    return n >= 50 && n <= 84 && n !== 54 && n !== 72;
+  }
+  return false;
+}
+
 export class TownRenderer {
   constructor(canvas, map, assets) {
     this.canvas = canvas;
@@ -38,8 +48,22 @@ export class TownRenderer {
     this.worldW = map.cols * TILE_SIZE;
     this.worldH = map.rows * TILE_SIZE;
     this.wallTiles = []; // Precomputed elevated wall tiles sorted dynamically against props & NPCs!
+    this.waterBounds = null; // Tight bounding box covering all water tiles for pixel-exact masking
+    this.bridgeWakes = [];   // Automatically detected bridge spans over water for downstream wakes
 
-    // Offscreen pre-baked static map canvas (flat ground + carpets/bridges/fences + floor decals)
+    // Offscreen pre-baked water base layer (rendered UNDER animated water FX)
+    this.waterCanvas = document.createElement("canvas");
+    this.waterCanvas.width = this.worldW;
+    this.waterCanvas.height = this.worldH;
+    this.waterCtx = this.waterCanvas.getContext("2d", { willReadFrequently: true });
+
+    // Tight offscreen pixel mask & FX buffer so animated water particles draw ONLY on water pixels & UNDER every non-water tile/overlay!
+    this.waterMaskCanvas = document.createElement("canvas");
+    this.waterMaskCtx = this.waterMaskCanvas.getContext("2d");
+    this.waterFxCanvas = document.createElement("canvas");
+    this.waterFxCtx = this.waterFxCanvas.getContext("2d");
+
+    // Offscreen pre-baked static map canvas (all non-water ground + bridges/carpets/fences + floor decals — renders ABOVE water FX!)
     this.staticCanvas = document.createElement("canvas");
     this.staticCanvas.width = this.worldW;
     this.staticCanvas.height = this.worldH;
@@ -63,6 +87,8 @@ export class TownRenderer {
     this.worldW = map.cols * TILE_SIZE;
     this.worldH = map.rows * TILE_SIZE;
     if (this.staticCanvas.width !== this.worldW || this.staticCanvas.height !== this.worldH) {
+      this.waterCanvas.width = this.worldW;
+      this.waterCanvas.height = this.worldH;
       this.staticCanvas.width = this.worldW;
       this.staticCanvas.height = this.worldH;
       this.lightCanvas.width = Math.ceil(this.worldW * this.lightScale);
@@ -78,11 +104,16 @@ export class TownRenderer {
   }
 
   _bakeStaticMap() {
+    const wCtx = this.waterCtx;
     const ctx = this.staticCtx;
+    wCtx.clearRect(0, 0, this.worldW, this.worldH);
     ctx.clearRect(0, 0, this.worldW, this.worldH);
     this.wallTiles = [];
+    this.bridgeWakes = [];
 
-    // 1. Flat ground terrain tiles (elevated cutaway walls & brick facades are collected for 2.5D Y-sorting!)
+    let minWC = this.map.cols, maxWC = -1, minWR = this.map.rows, maxWR = -1;
+
+    // 1. Split ground terrain tiles cleanly: water tiles -> waterCanvas; non-water flat terrain -> staticCanvas; elevated walls -> wallTiles!
     for (let r = 0; r < this.map.rows; r++) {
       for (let c = 0; c < this.map.cols; c++) {
         const key = this.map.ground[r][c];
@@ -92,20 +123,68 @@ export class TownRenderer {
           continue;
         }
         const img = this.assets.get(key);
-        if (img) {
+        if (!img) continue;
+        if (isWaterTileKey(key)) {
+          wCtx.drawImage(img, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+          if (c < minWC) minWC = c;
+          if (c > maxWC) maxWC = c;
+          if (r < minWR) minWR = r;
+          if (r > maxWR) maxWR = r;
+        } else {
           ctx.drawImage(img, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         }
       }
     }
 
-    // 2. Tile overlays (carpet, bridge, fences)
+    // 1b. Build pixel-exact blue-water alpha mask inside waterBounds so animated river particles NEVER spill onto banks, grass, or dirt!
+    if (maxWC >= minWC && maxWR >= minWR) {
+      const bx = minWC * TILE_SIZE;
+      const by = minWR * TILE_SIZE;
+      const bw = (maxWC - minWC + 1) * TILE_SIZE;
+      const bh = (maxWR - minWR + 1) * TILE_SIZE;
+      this.waterBounds = { x: bx, y: by, w: bw, h: bh, minC: minWC, maxC: maxWC, minR: minWR, maxR: maxWR };
+      this.waterMaskCanvas.width = bw;
+      this.waterMaskCanvas.height = bh;
+      this.waterFxCanvas.width = bw;
+      this.waterFxCanvas.height = bh;
+
+      const src = wCtx.getImageData(bx, by, bw, bh);
+      const mask = this.waterMaskCtx.createImageData(bw, bh);
+      const sd = src.data;
+      const md = mask.data;
+      for (let i = 0; i < sd.length; i += 4) {
+        const r = sd[i], g = sd[i + 1], b = sd[i + 2], a = sd[i + 3];
+        if (a > 20 && b >= r + 6 && b > 60 && b >= g - 10) {
+          md[i] = 255; md[i + 1] = 255; md[i + 2] = 255; md[i + 3] = 255;
+        }
+      }
+      this.waterMaskCtx.putImageData(mask, 0, 0);
+    } else {
+      this.waterBounds = null;
+    }
+
+    // 2. Tile overlays (bridges, carpets, fences) baked ON staticCanvas so they sit cleanly ABOVE animated water FX!
     for (let r = 0; r < this.map.rows; r++) {
+      let spanStart = -1;
       for (let c = 0; c < this.map.cols; c++) {
         const key = this.map.overlay[r][c];
-        if (!key) continue;
-        const img = this.assets.get(key);
-        if (img) {
-          ctx.drawImage(img, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        if (key) {
+          const img = this.assets.get(key);
+          if (img) {
+            ctx.drawImage(img, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+          }
+        }
+        // Auto-detect horizontal bridge spans crossing water tiles so downstream wakes align under every bridge!
+        const isBridgeOverWater = key && /^m_bridge_h_(4|5|6)$/.test(key) && isWaterTileKey(this.map.ground[r][c]);
+        if (isBridgeOverWater && spanStart < 0) spanStart = c;
+        if ((!isBridgeOverWater || c === this.map.cols - 1) && spanStart >= 0) {
+          const spanEnd = isBridgeOverWater ? c : c - 1;
+          this.bridgeWakes.push({
+            x1: spanStart * TILE_SIZE,
+            x2: (spanEnd + 1) * TILE_SIZE,
+            y: (r + 0.86) * TILE_SIZE,
+          });
+          spanStart = -1;
         }
       }
     }
@@ -254,12 +333,13 @@ export class TownRenderer {
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
 
-    // 1. Pre-baked flat terrain, carpets, fences & floor decals
+    // 1. Pre-baked water terrain -> Animated water FX masked strictly to water pixels -> Non-water terrain, bridges & overlays ABOVE water!
     ctx.imageSmoothingEnabled = true;
+    if (this.waterBounds) {
+      ctx.drawImage(this.waterCanvas, 0, 0);
+      this._drawRiverShimmer(ctx, state.lighting?.nightness ?? 0.35);
+    }
     ctx.drawImage(this.staticCanvas, 0, 0);
-
-    // 2. Subtle animated river shimmer ripples (cols 2..4, village only)
-    if (!this.map.isSandbox) this._drawRiverShimmer(ctx);
 
     // 3. Mysterious emerald cellar bubbles over the iron grate
     if (!this.map.isSandbox || this.map.gratePos) {
@@ -584,7 +664,7 @@ export class TownRenderer {
             ed.activeTab === "smart"
               ? ({
                   smart_grass: "m_tile_5",
-                  smart_dirt: "m_tile_3",
+                  smart_dirt: "m_tile_10",
                   smart_water: "m_tile_59",
                   smart_grave: "g_tile_5",
                   smart_stone: "c_tile_16",
@@ -632,20 +712,196 @@ export class TownRenderer {
     ctx.restore();
   }
 
-  _drawRiverShimmer(ctx) {
+  _drawRiverShimmer(mainCtx, nightness = 0.35) {
+    const wb = this.waterBounds;
+    if (!wb) return;
+
+    const t = this.clock;
+    const ctx = this.waterFxCtx;
     ctx.save();
-    ctx.strokeStyle = "rgba(180, 228, 255, 0.22)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 20; i++) {
-      const rx = (2.6 + (i % 3) * 0.52) * TILE_SIZE;
-      const ry = ((i * 92 + this.clock * 22) % (this.worldH - 40)) + 20;
-      if (ry > 13.7 * TILE_SIZE && ry < 16.5 * TILE_SIZE) continue; // under bridge
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, wb.w, wb.h);
+    // Work in world coordinates inside the tight water FX buffer — final mask trims strictly to blue water pixels!
+    ctx.translate(-wb.x, -wb.y);
+
+    const riverLeft = wb.x;
+    const riverRight = wb.x + wb.w;
+    const riverW = wb.w;
+
+    // 0. Scrolling caustic-texture parallax layer (makes the water surface itself visibly flow downstream!)
+    const waterImg = this.assets.get("m_tile_59");
+    if (waterImg) {
+      ctx.save();
+      const scrollY = (t * 32) % TILE_SIZE;
+      const swayX = Math.sin(t * 1.1) * 4.5;
+      ctx.globalAlpha = 0.36;
+      for (let r = wb.minR - 1; r <= wb.maxR + 1; r++) {
+        for (let c = wb.minC - 1; c <= wb.maxC + 1; c++) {
+          ctx.drawImage(waterImg, c * TILE_SIZE + swayX, r * TILE_SIZE + scrollY, TILE_SIZE, TILE_SIZE);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 1. Delicate continuous wavy current threads (subtle sunlit/deep flow lines across full water span!)
+    const threadCount = Math.max(4, Math.round(riverW / 32));
+    for (let i = 0; i < threadCount; i++) {
+      const u = (i + 0.5) / threadCount;
+      const cx = riverLeft + u * riverW;
+      const distFromCenter = Math.abs(u - 0.5) * 2;
+      const light = i % 3 !== 1;
+      const speed = 62 - distFromCenter * 28;
+      const amp = 4.0 + (1 - distFromCenter) * 2.2;
+      const phase = i * 1.37;
+
+      ctx.lineCap = "round";
+      ctx.lineWidth = light ? 3.0 : 4.2;
+      ctx.strokeStyle = light
+        ? `rgba(175, 232, 255, ${0.14 - nightness * 0.04})`
+        : `rgba(12, 42, 98, ${0.13 + nightness * 0.04})`;
+      ctx.setLineDash([28, 36]);
+      ctx.lineDashOffset = -(t * speed);
       ctx.beginPath();
-      ctx.moveTo(rx - 7, ry);
-      ctx.quadraticCurveTo(rx, ry + Math.sin(this.clock * 3 + i) * 3, rx + 7, ry);
+      for (let y = wb.y - 16; y <= wb.y + wb.h + 16; y += 24) {
+        const x = cx + Math.sin(y * 0.016 - t * 1.6 + phase) * amp;
+        if (y === wb.y - 16) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
+    ctx.setLineDash([]);
+
+    // 2. Crisp downstream whitewater flow streaks (center channel runs ~1.6x faster than banks!)
+    ctx.lineCap = "round";
+    const streakCount = Math.max(40, Math.round((wb.w * wb.h) / 4400));
+    for (let i = 0; i < streakCount; i++) {
+      const u = ((i * 0.6180339887) % 1);
+      const xBase = riverLeft + u * riverW;
+      const distFromCenter = Math.abs(u - 0.5) * 2;
+      const speed = 82 - distFromCenter * 34 + (i % 5) * 4;
+      const len = 16 + (1 - distFromCenter) * 22 + (i % 4) * 3;
+      const span = wb.h + 80;
+      const y = wb.y + (((i * 63.7 + t * speed) % span) - 40);
+      const sway = Math.sin(t * 2.6 + i * 1.7) * 2.5;
+      const pulse = 0.45 + 0.55 * Math.sin(t * 2.5 + i * 2.1);
+      const alpha = (0.22 + (1 - distFromCenter) * 0.18) * pulse * (1 - nightness * 0.22);
+
+      ctx.strokeStyle = i % 3 === 0
+        ? `rgba(235, 250, 255, ${alpha})`
+        : `rgba(176, 232, 255, ${alpha * 0.92})`;
+      ctx.lineWidth = i % 4 === 0 ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(xBase + sway * 0.4, y - len * 0.5);
+      ctx.quadraticCurveTo(xBase + sway, y, xBase + sway * 0.2, y + len * 0.5);
+      ctx.stroke();
+    }
+
+    // 3. Soft horizontal wave crests riding the downstream current
+    const waveCount = Math.max(16, Math.round((wb.w * wb.h) / 13000));
+    for (let i = 0; i < waveCount; i++) {
+      const u = ((i * 0.381966 + 0.13) % 1);
+      const rx = riverLeft + u * riverW;
+      const speed = 44 + (i % 4) * 7;
+      const ry = wb.y + (((i * 89 + t * speed) % (wb.h + 40)) - 20);
+      const w = 7 + (i % 3) * 3.5;
+      const wave = Math.sin(t * 3.4 + i * 1.3) * 2.6;
+      ctx.strokeStyle = `rgba(210, 242, 255, ${0.24 - nightness * 0.06})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(rx - w, ry);
+      ctx.quadraticCurveTo(rx, ry + wave, rx + w, ry);
+      ctx.stroke();
+    }
+
+    // 4. Lively shoreline lapping foam wisps hugging both outer riverbanks
+    const shoreWisps = 34;
+    for (let i = 0; i < shoreWisps; i++) {
+      const isEast = i % 2 === 1;
+      const lap = Math.sin(t * 2.6 + i * 1.9) * 2.8;
+      const sx = isEast ? riverRight - 19 - lap : riverLeft + 19 + lap;
+      const sy = wb.y + (((i * 61 + t * 24) % (wb.h + 40)) - 20);
+      const len = 10 + (i % 3) * 5;
+      const a = (0.18 + 0.16 * Math.sin(t * 2.2 + i)) * (1 - nightness * 0.2);
+      ctx.strokeStyle = `rgba(232, 248, 255, ${a})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - len * 0.5);
+      ctx.quadraticCurveTo(sx + (isEast ? -2 : 2), sy, sx, sy + len * 0.5);
+      ctx.stroke();
+    }
+
+    // 5. Bridge under-deck shadow + frothy whitewater wakes emerging cleanly FROM UNDERNEATH every bridge!
+    for (const br of this.bridgeWakes) {
+      const bw = br.x2 - br.x1;
+      const shadowGrad = ctx.createLinearGradient(0, br.y, 0, br.y + 30);
+      shadowGrad.addColorStop(0, "rgba(8, 22, 46, 0.40)");
+      shadowGrad.addColorStop(1, "rgba(8, 22, 46, 0)");
+      ctx.fillStyle = shadowGrad;
+      ctx.fillRect(br.x1, br.y, bw, 30);
+
+      for (let i = 0; i < 8; i++) {
+        const cycle = ((t * 0.85 + i * 0.125) % 1);
+        const wx = br.x1 + 14 + ((i + 0.5) / 8) * Math.max(20, bw - 28);
+        const wy = br.y + 4 + cycle * 64;
+        const fade = Math.sin(cycle * Math.PI);
+        const spread = 3 + cycle * 6;
+        ctx.strokeStyle = `rgba(230, 248, 255, ${0.38 * fade})`;
+        ctx.lineWidth = 2.1 * (1 - cycle * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(wx - spread, wy - 4);
+        ctx.quadraticCurveTo(wx, wy + 3, wx + spread, wy - 4);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(238, 251, 255, ${0.42 * fade})`;
+        ctx.beginPath();
+        ctx.arc(wx + Math.sin(t * 4 + i) * 3, wy + 5, 1.8 * (1 - cycle * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 6. Sunlit / moonlit twinkling specular glints & tiny drifting leaves riding continuously beneath bridges!
+    const glintCount = Math.max(14, Math.round((wb.w * wb.h) / 17000));
+    for (let i = 0; i < glintCount; i++) {
+      const u = ((i * 0.754877 + 0.09) % 1);
+      const gx = riverLeft + u * riverW;
+      const gy = wb.y + (((i * 113 + t * (48 - Math.abs(u - 0.5) * 24)) % (wb.h + 30)) - 15);
+      const tw = Math.pow(Math.max(0, Math.sin(t * 3.8 + i * 2.7)), 3);
+      if (tw > 0.12) {
+        ctx.fillStyle = nightness > 0.45
+          ? `rgba(206, 236, 255, ${tw * 0.72})`
+          : `rgba(255, 250, 224, ${tw * 0.82})`;
+        this._drawStarShape(ctx, gx, gy, 2.2 + tw * 2.6, t * 0.8 + i);
+      }
+    }
+
+    for (let i = 0; i < 7; i++) {
+      const u = 0.18 + ((i * 0.37) % 0.64);
+      const speed = 52 - Math.abs(u - 0.5) * 22;
+      const ly = wb.y + (((i * 255 + t * speed) % (wb.h + 40)) - 20);
+      const lx = riverLeft + u * riverW + Math.sin(t * 1.8 + i * 2.3) * 7;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(t * 1.1 + i * 1.7);
+      ctx.strokeStyle = "rgba(210, 240, 255, 0.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = i % 2 === 0 ? "rgba(136, 198, 86, 0.84)" : "rgba(232, 196, 86, 0.86)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.4, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 7. Pixel-exact alpha mask: keep ONLY pixels that lie strictly on open blue water!
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(this.waterMaskCanvas, 0, 0);
     ctx.restore();
+
+    // Blit masked animated water FX directly over waterCanvas (and strictly UNDER staticCanvas bridges/land!)
+    mainCtx.drawImage(this.waterFxCanvas, wb.x, wb.y);
   }
 
   _drawCellarBubbles(ctx, actIndex) {

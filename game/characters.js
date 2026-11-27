@@ -424,6 +424,11 @@ export class Character {
     this.facingLockTimer = 0;
     this.smoothVx = 0;
     this.smoothVy = 0;
+    this.stuckTimer = 0;
+    this._lastProgX = this.x;
+    this._lastProgY = this.y;
+    this._avoidSide = 1;
+    this._avoidSideLock = 0;
 
     // Sims Needs (0..100)
     this.needs = {
@@ -594,6 +599,95 @@ export class Character {
     return bank[key] || bank[`${moving ? "walk" : "idle"}_down`] || bank.idle_down;
   }
 
+  // Compute smooth predictive right-hand passing velocity when another character is ahead in our lane,
+  // so two NPCs walking in opposite directions gracefully step around each other instead of deadlocking!
+  _computeAvoidanceSteer(dirX, dirY, moveSpeed, map, allChars, dt) {
+    if (!allChars || this.bodyRadius <= 0 || this.isFlying) return { sx: 0, sy: 0, blocked: false };
+    if (this._avoidSideLock > 0) this._avoidSideLock = Math.max(0, this._avoidSideLock - dt);
+
+    // Right-hand perpendicular to travel direction (in screen coords +Y down):
+    // East (1,0) -> South (0,1); West (-1,0) -> North (0,-1) => oncoming NPCs always pass on opposite sides!
+    const rightX = -dirY;
+    const rightY = dirX;
+    let sx = 0;
+    let sy = 0;
+    let blocked = false;
+
+    const isClearOffset = (ox, oy) => {
+      const nx = this.x + ox;
+      const ny = this.y + oy;
+      if (map.disablePropCollisions) {
+        const tc = Math.floor(nx / TILE_SIZE);
+        const tr = Math.floor(ny / TILE_SIZE);
+        return tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && Boolean(map.walkable[tr][tc]);
+      }
+      return isPointClear(map, nx, ny, 12);
+    };
+
+    for (const o of allChars) {
+      if (o === this || !o.visible || o.bodyRadius <= 0) continue;
+      const rx = o.x - this.x;
+      const ry = o.y - this.y;
+      const minDist = this.bodyRadius + o.bodyRadius;
+      const lookAhead = minDist * 2.55;
+      const dist = Math.hypot(rx, ry);
+      if (dist > lookAhead || dist < 0.01) continue;
+
+      const fwd = rx * dirX + ry * dirY;
+      if (fwd < -6) continue; // Already behind us!
+
+      // Signed lateral position of `o` relative to our right-hand axis
+      const lat = rx * rightX + ry * rightY;
+      const laneHalf = minDist + 10;
+      if (Math.abs(lat) > laneHalf) continue;
+
+      // Determine whether the other character is heading in the opposite direction
+      let headOn = false;
+      if (o.path && o.path.length > 0 && !o.actionAnim) {
+        const odx = o.path[0].col * TILE_SIZE - o.x;
+        const ody = o.path[0].row * TILE_SIZE - o.y;
+        const od = Math.hypot(odx, ody);
+        if (od > 2) {
+          const dot = (odx / od) * dirX + (ody / od) * dirY;
+          if (dot < -0.3) headOn = true;
+        }
+      }
+
+      // Preferred passing side:
+      // - Head-on oncoming: STRICT Right-Hand Rule (+1, never flip!) so oncoming NPCs never oscillate or swap lanes!
+      // - Stationary or same-direction blocker: pass on the side with more clearance, flipping if blocked by a wall/prop!
+      let side = 1;
+      if (!headOn) {
+        if (Math.abs(lat) > 5) {
+          side = lat > 0 ? -1 : 1;
+        } else if (this._avoidSideLock > 0) {
+          side = this._avoidSide;
+        }
+        const probeDist = 18;
+        const sideOk = isClearOffset(rightX * side * probeDist, rightY * side * probeDist);
+        const altOk = isClearOffset(rightX * -side * probeDist, rightY * -side * probeDist);
+        if (!sideOk && altOk) {
+          side = -side;
+        }
+      }
+
+      if (dist < minDist + 16) {
+        this._avoidSide = side;
+        this._avoidSideLock = 0.55;
+        blocked = true;
+      }
+
+      const proximity = Math.max(0, Math.min(1, 1 - (dist - minDist * 0.85) / (lookAhead - minDist * 0.85)));
+      const laneWeight = Math.max(0.25, 1 - Math.abs(lat) / (laneHalf + 4));
+      const gain = (headOn ? 1.32 : 1.05) * proximity * laneWeight;
+
+      sx += rightX * side * moveSpeed * gain;
+      sy += rightY * side * moveSpeed * gain;
+    }
+
+    return { sx, sy, blocked };
+  }
+
   update(dt, map, assets, allChars) {
     if (!this.visible) return;
 
@@ -695,11 +789,25 @@ export class Character {
         }
       }
 
+      // Skip intermediate sub-tile waypoint cleanly if sidestepping around an NPC carried us right past it
+      if (this.path.length > 1 && dist < 38) {
+        const next2 = this.path[1];
+        const segX = next2.col * TILE_SIZE - tx;
+        const segY = next2.row * TILE_SIZE - ty;
+        if (dist < 20 || dx * segX + dy * segY < 0) {
+          this.path.shift();
+          return;
+        }
+      }
+
       if (dist <= step || dist < 2.0) {
         this.x = tx;
         this.y = ty;
         if (!map.disablePropCollisions) resolveEntityCollisions(this, map);
         this.path.shift();
+        this.stuckTimer = 0;
+        this._lastProgX = this.x;
+        this._lastProgY = this.y;
         if (this.path.length === 0) {
           this.targetSpeedMul = 1;
           this.smoothVx = 0;
@@ -712,8 +820,36 @@ export class Character {
           }
         }
       } else {
-        const vx = (dx / dist) * moveSpeed;
-        const vy = (dy / dist) * moveSpeed;
+        const dirX = dx / dist;
+        const dirY = dy / dist;
+        const avoid = this._computeAvoidanceSteer(dirX, dirY, moveSpeed, map, allChars, dt);
+
+        // Combine goal-seeking velocity with lateral passing avoidance (clamped near moveSpeed so passing feels smooth)
+        let vx = dirX * moveSpeed + avoid.sx;
+        let vy = dirY * moveSpeed + avoid.sy;
+        const vMag = Math.hypot(vx, vy);
+        if (vMag > moveSpeed * 1.12) {
+          const cap = (moveSpeed * 1.12) / vMag;
+          vx *= cap;
+          vy *= cap;
+        }
+
+        // Track stuck-progress when encountering another character in a tight choke point
+        if (avoid.blocked) {
+          const moved = Math.hypot(this.x - this._lastProgX, this.y - this._lastProgY);
+          if (moved > 10) {
+            this.stuckTimer = Math.max(0, this.stuckTimer - dt * 2);
+            this._lastProgX = this.x;
+            this._lastProgY = this.y;
+          } else {
+            this.stuckTimer += dt;
+          }
+        } else {
+          this.stuckTimer = Math.max(0, this.stuckTimer - dt * 2.5);
+          this._lastProgX = this.x;
+          this._lastProgY = this.y;
+        }
+
         this.x += vx * dt;
         this.y += vy * dt;
         if (!map.disablePropCollisions) resolveEntityCollisions(this, map);
@@ -869,22 +1005,37 @@ function tryNudgeWalkable(ch, dx, dy, map) {
   if (Math.abs(dy) > 0.01) tryPos(ch.x, ch.y + dy);
 }
 
-// Soft personal-space separation + guaranteed prop/wall collision clamp so sprites never clip under tables!
+// Soft personal-space separation + tangential head-on symmetry breaker + guaranteed prop/wall collision clamp!
 export function resolveCharacterSeparation(chars, map, dt) {
   if (dt <= 0) return;
   const maxStep = Math.min(18, 155 * dt);
+
+  const getDesiredDir = (ch) => {
+    if (!ch.path || ch.path.length === 0 || ch.actionAnim) return null;
+    const dx = ch.path[0].col * TILE_SIZE - ch.x;
+    const dy = ch.path[0].row * TILE_SIZE - ch.y;
+    const d = Math.hypot(dx, dy);
+    return d > 2 ? { x: dx / d, y: dy / d } : null;
+  };
 
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < chars.length; i++) {
       const a = chars[i];
       if (!a.visible || a.bodyRadius <= 0) continue;
+      const dirA = getDesiredDir(a);
       for (let j = i + 1; j < chars.length; j++) {
         const b = chars[j];
         if (!b.visible || b.bodyRadius <= 0) continue;
+        const dirB = getDesiredDir(b);
 
         let dx = b.x - a.x;
         let dy = b.y - a.y;
-        const minDist = a.bodyRadius + b.bodyRadius;
+        // Gently soften personal-space radius if two moving NPCs are squeezing past in a 1-tile bottleneck
+        const bothMoving = Boolean(dirA && dirB);
+        const headOn = bothMoving && (dirA.x * dirB.x + dirA.y * dirB.y < -0.25);
+        const squeezing = headOn && ((a.stuckTimer || 0) > 0.4 || (b.stuckTimer || 0) > 0.4);
+        const squeezeMul = squeezing ? 0.68 : headOn ? 0.88 : 1.0;
+        const minDist = (a.bodyRadius + b.bodyRadius) * squeezeMul;
         let dist = Math.hypot(dx, dy);
         if (dist >= minDist) continue;
 
@@ -902,13 +1053,37 @@ export function resolveCharacterSeparation(chars, map, dt) {
         const push = Math.min(overlap, maxStep);
 
         // Moving character yields slightly more around stationary/acting characters
-        const aFixed = a.path.length === 0 || Boolean(a.actionAnim);
-        const bFixed = b.path.length === 0 || Boolean(b.actionAnim);
+        const aFixed = !dirA;
+        const bFixed = !dirB;
         const weightA = aFixed && !bFixed ? 0.25 : !aFixed && bFixed ? 0.75 : 0.5;
         const weightB = 1 - weightA;
 
-        tryNudgeWalkable(a, -nx * push * weightA, -ny * push * weightA, map);
-        tryNudgeWalkable(b, nx * push * weightB, ny * push * weightB, map);
+        // Break head-on collinear symmetry with a perpendicular right-hand slip impulse
+        let slipAX = 0, slipAY = 0, slipBX = 0, slipBY = 0;
+        if (headOn) {
+          // Each slides to their own right (-dirY, dirX), instantly resolving dead-center collisions!
+          const slip = Math.min(maxStep * 0.95, Math.max(overlap * 0.95, 75 * dt));
+          const sideA = a._avoidSide || 1;
+          const sideB = b._avoidSide || 1;
+          slipAX = -dirA.y * sideA * slip;
+          slipAY =  dirA.x * sideA * slip;
+          slipBX = -dirB.y * sideB * slip;
+          slipBY =  dirB.x * sideB * slip;
+        } else if (!aFixed && bFixed) {
+          // Moving character slips tangentially around stationary character
+          const slip = Math.min(maxStep * 0.85, Math.max(overlap * 0.8, 60 * dt));
+          const sideA = a._avoidSide || 1;
+          slipAX = -dirA.y * sideA * slip;
+          slipAY =  dirA.x * sideA * slip;
+        } else if (aFixed && !bFixed) {
+          const slip = Math.min(maxStep * 0.85, Math.max(overlap * 0.8, 60 * dt));
+          const sideB = b._avoidSide || 1;
+          slipBX = -dirB.y * sideB * slip;
+          slipBY =  dirB.x * sideB * slip;
+        }
+
+        tryNudgeWalkable(a, -nx * push * weightA + slipAX, -ny * push * weightA + slipAY, map);
+        tryNudgeWalkable(b,  nx * push * weightB + slipBX,  ny * push * weightB + slipBY, map);
       }
     }
   }
