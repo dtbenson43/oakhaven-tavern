@@ -384,7 +384,7 @@ export class Character {
     this.visible = !def.startsHidden;
     this.alpha = this.visible ? 1 : 0;
 
-    // Animation & combat feedback state
+    // Animation, facing stability & personal-space collision state
     this.actionAnim = null; // e.g., "attack_right", "win_right", "teleport", "grap_left"
     this.actionHold = false;
     this.animTime = Math.random() * 5;
@@ -394,6 +394,10 @@ export class Character {
     this.knockVx = 0;       // Smooth recoil knockback velocity
     this.knockVy = 0;
     this.pendingMoveDone = null;
+    this.bodyRadius = def.isFlying ? 0 : def.sprite === "golem" ? 24 : def.sprite === "orc" ? 20 : def.sprite === "slime" ? 14 : 17;
+    this.facingLockTimer = 0;
+    this.smoothVx = 0;
+    this.smoothVy = 0;
 
     // Sims Needs (0..100)
     this.needs = {
@@ -454,10 +458,57 @@ export class Character {
   faceToward(tx, ty) {
     const dx = tx - this.x;
     const dy = ty - this.y;
-    if (Math.abs(dx) > Math.abs(dy)) {
+    if (Math.abs(dx) >= Math.abs(dy)) {
       this.facing = dx >= 0 ? "right" : "left";
     } else {
       this.facing = dy >= 0 ? "down" : "up";
+    }
+    this.facingLockTimer = 0.15;
+  }
+
+  // Hysteresis + velocity-smoothed facing so diagonal walks NEVER flicker between two directions!
+  _updateWalkFacing(vx, vy, dt) {
+    const alpha = 1 - Math.exp(-12 * dt);
+    this.smoothVx += (vx - this.smoothVx) * alpha;
+    this.smoothVy += (vy - this.smoothVy) * alpha;
+
+    if (this.facingLockTimer > 0) {
+      this.facingLockTimer = Math.max(0, this.facingLockTimer - dt);
+    }
+
+    const ax = Math.abs(this.smoothVx);
+    const ay = Math.abs(this.smoothVy);
+    if (ax < 6 && ay < 6) return;
+
+    const currentlyHoriz = this.facing === "left" || this.facing === "right";
+    let desired = this.facing;
+
+    // 1.45x axis hysteresis prevents 45-degree diagonal thrashing
+    if (currentlyHoriz) {
+      if (ay > ax * 1.45) {
+        desired = this.smoothVy >= 0 ? "down" : "up";
+      } else if (ax > 10) {
+        desired = this.smoothVx >= 0 ? "right" : "left";
+      }
+    } else {
+      if (ax > ay * 1.45) {
+        desired = this.smoothVx >= 0 ? "right" : "left";
+      } else if (ay > 10) {
+        desired = this.smoothVy >= 0 ? "down" : "up";
+      }
+    }
+
+    if (desired !== this.facing) {
+      // Allow instant 180-degree reversal, otherwise respect short cooldown
+      const isOpposite =
+        (this.facing === "left" && desired === "right") ||
+        (this.facing === "right" && desired === "left") ||
+        (this.facing === "up" && desired === "down") ||
+        (this.facing === "down" && desired === "up");
+      if (isOpposite || this.facingLockTimer <= 0) {
+        this.facing = desired;
+        this.facingLockTimer = 0.24;
+      }
     }
   }
 
@@ -475,6 +526,17 @@ export class Character {
     this.targetSpeedMul = speedMul;
     this.pendingMoveDone = onArrive;
     this.clearAction();
+    // Seed initial walk direction cleanly from first segment to avoid 1-frame snap
+    if (path.length > 0) {
+      const dx0 = path[0].col * TILE_SIZE - this.x;
+      const dy0 = path[0].row * TILE_SIZE - this.y;
+      if (Math.hypot(dx0, dy0) > 6) {
+        this.smoothVx = dx0;
+        this.smoothVy = dy0;
+        this.facing = Math.abs(dx0) >= Math.abs(dy0) * 0.9 ? (dx0 >= 0 ? "right" : "left") : (dy0 >= 0 ? "down" : "up");
+        this.facingLockTimer = 0.24;
+      }
+    }
     if (activityText) this.activity = activityText;
   }
 
@@ -561,7 +623,7 @@ export class Character {
       return; // Pause movement while executing an expressive action clip
     }
 
-    // Follow A* path smoothly
+    // Follow smoothed A* path cleanly
     if (this.path.length > 0) {
       const next = this.path[0];
       const tx = next.col * TILE_SIZE;
@@ -569,14 +631,44 @@ export class Character {
       const dx = tx - this.x;
       const dy = ty - this.y;
       const dist = Math.hypot(dx, dy);
-      const step = this.speed * this.targetSpeedMul * dt;
+      const moveSpeed = this.speed * this.targetSpeedMul;
+      const step = moveSpeed * dt;
 
-      if (dist <= step || dist < 1.5) {
+      // If final destination is occupied by another grounded character, stop politely right beside them!
+      if (this.path.length === 1 && this.bodyRadius > 0 && dist < 44 && allChars) {
+        const blocker = allChars.find(
+          (o) =>
+            o !== this &&
+            o.visible &&
+            o.bodyRadius > 0 &&
+            o.path.length === 0 &&
+            Math.hypot(o.x - tx, o.y - ty) < this.bodyRadius + o.bodyRadius - 4 &&
+            Math.hypot(o.x - this.x, o.y - this.y) <= this.bodyRadius + o.bodyRadius + 10
+        );
+        if (blocker) {
+          this.path.length = 0;
+          this.targetSpeedMul = 1;
+          this.smoothVx = 0;
+          this.smoothVy = 0;
+          this.idleTimer = 3.0 + Math.random() * 4.0;
+          this.faceToward(blocker.x, blocker.y);
+          if (this.pendingMoveDone) {
+            const cb = this.pendingMoveDone;
+            this.pendingMoveDone = null;
+            cb();
+          }
+          return;
+        }
+      }
+
+      if (dist <= step || dist < 2.0) {
         this.x = tx;
         this.y = ty;
         this.path.shift();
         if (this.path.length === 0) {
           this.targetSpeedMul = 1;
+          this.smoothVx = 0;
+          this.smoothVy = 0;
           this.idleTimer = 3.2 + Math.random() * 4.5;
           if (this.pendingMoveDone) {
             const cb = this.pendingMoveDone;
@@ -585,13 +677,11 @@ export class Character {
           }
         }
       } else {
-        this.x += (dx / dist) * step;
-        this.y += (dy / dist) * step;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          this.facing = dx > 0 ? "right" : "left";
-        } else {
-          this.facing = dy > 0 ? "down" : "up";
-        }
+        const vx = (dx / dist) * moveSpeed;
+        const vy = (dy / dist) * moveSpeed;
+        this.x += vx * dt;
+        this.y += vy * dt;
+        this._updateWalkFacing(vx, vy, dt);
       }
       return;
     }
@@ -643,7 +733,34 @@ export class Character {
         road: "Walking the east road",
       };
       const prefix = wpKey.split("_")[0];
-      this.moveToWaypoint(map, wpKey, 0.92, labelMap[prefix] || "Wandering Oakhaven");
+      // De-conflict waypoint if another character already occupies that exact spot
+      const baseWp = WAYPOINTS[wpKey];
+      let targetWp = baseWp;
+      if (baseWp && allChars) {
+        const bx = baseWp.col * TILE_SIZE;
+        const by = baseWp.row * TILE_SIZE;
+        const crowded = allChars.some(
+          (o) => o !== this && o.visible && o.bodyRadius > 0 && Math.hypot(o.x - bx, o.y - by) < 34
+        );
+        if (crowded) {
+          const offsets = [[0.62, 0], [-0.62, 0], [0, 0.58], [0, -0.58], [0.55, 0.55], [-0.55, 0.55]];
+          for (const [oc, or] of offsets) {
+            const nc = baseWp.col + oc;
+            const nr = baseWp.row + or;
+            const tc = Math.floor(nc);
+            const tr = Math.floor(nr);
+            if (tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && map.walkable[tr][tc]) {
+              const nx = nc * TILE_SIZE;
+              const ny = nr * TILE_SIZE;
+              if (!allChars.some((o) => o !== this && o.visible && Math.hypot(o.x - nx, o.y - ny) < 32)) {
+                targetWp = { col: nc, row: nr };
+                break;
+              }
+            }
+          }
+        }
+      }
+      this.moveToWaypoint(map, targetWp || wpKey, 0.92, labelMap[prefix] || "Wandering Oakhaven");
       if (Math.random() < 0.35) {
         this.showIcon(this.icon, 3.0);
       }
@@ -687,4 +804,65 @@ export class Character {
 
 export function createCharacters() {
   return CHARACTER_DEFS.map((def) => new Character(def));
+}
+
+function tryNudgeWalkable(ch, dx, dy, map) {
+  const tryPos = (nx, ny) => {
+    const tc = Math.floor(nx / TILE_SIZE);
+    const tr = Math.floor(ny / TILE_SIZE);
+    if (tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && map.walkable[tr][tc]) {
+      ch.x = nx;
+      ch.y = ny;
+      return true;
+    }
+    return false;
+  };
+  if (tryPos(ch.x + dx, ch.y + dy)) return;
+  if (Math.abs(dx) > 0.01 && tryPos(ch.x + dx, ch.y)) return;
+  if (Math.abs(dy) > 0.01) tryPos(ch.x, ch.y + dy);
+}
+
+// Soft personal-space separation so sprites can kiss slightly at the edges without ever stacking completely over each other!
+export function resolveCharacterSeparation(chars, map, dt) {
+  if (dt <= 0) return;
+  const maxStep = Math.min(18, 155 * dt);
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < chars.length; i++) {
+      const a = chars[i];
+      if (!a.visible || a.bodyRadius <= 0) continue;
+      for (let j = i + 1; j < chars.length; j++) {
+        const b = chars[j];
+        if (!b.visible || b.bodyRadius <= 0) continue;
+
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const minDist = a.bodyRadius + b.bodyRadius;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= minDist) continue;
+
+        if (dist < 0.05) {
+          // Deterministic tie-breaker so overlapping spawns glide smoothly apart
+          const seed = ((i * 37 + j * 17) % 12) * (Math.PI / 6);
+          dx = Math.cos(seed);
+          dy = Math.sin(seed);
+          dist = 1;
+        }
+
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = minDist - dist;
+        const push = Math.min(overlap, maxStep);
+
+        // Moving character yields slightly more around stationary/acting characters
+        const aFixed = a.path.length === 0 || Boolean(a.actionAnim);
+        const bFixed = b.path.length === 0 || Boolean(b.actionAnim);
+        const weightA = aFixed && !bFixed ? 0.25 : !aFixed && bFixed ? 0.75 : 0.5;
+        const weightB = 1 - weightA;
+
+        tryNudgeWalkable(a, -nx * push * weightA, -ny * push * weightA, map);
+        tryNudgeWalkable(b, nx * push * weightB, ny * push * weightB, map);
+      }
+    }
+  }
 }

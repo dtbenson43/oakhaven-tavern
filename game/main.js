@@ -2,7 +2,7 @@
 
 import { AssetStore } from "./assets.js";
 import { createTownMap, LANDMARKS, TILE_SIZE, WORLD_W, WORLD_H } from "./mapData.js";
-import { createCharacters } from "./characters.js";
+import { createCharacters, resolveCharacterSeparation } from "./characters.js";
 import { TavernEventDirector, CLUE_DEFS } from "./tavernEvent.js";
 import { TownRenderer } from "./renderer.js";
 import { SoundEngine } from "./audio.js";
@@ -1082,6 +1082,7 @@ class OakhavenGame {
       for (const ch of this.chars) {
         ch.update(simDt, this.map, this.assets, this.chars);
       }
+      resolveCharacterSeparation(this.chars, this.map, simDt);
       this.renderer.updateAmbient(simDt);
     }
 

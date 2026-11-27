@@ -927,7 +927,49 @@ export function createTownMap() {
   };
 }
 
-// Fast 4-dir + diagonal-safe A* pathfinder on tile grid
+// Fast grid line-of-sight check (with body padding) to smooth A* staircases into clean straight diagonals
+function hasWalkableLineOfSight(map, c0, r0, c1, r1) {
+  const dist = Math.hypot(c1 - c0, r1 - r0);
+  const steps = Math.max(2, Math.ceil(dist * 5));
+  const pad = 0.2;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const c = c0 + (c1 - c0) * t;
+    const r = r0 + (r1 - r0) * t;
+    for (const [oc, or] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) {
+      const tc = Math.floor(c + oc);
+      const tr = Math.floor(r + or);
+      if (tc < 0 || tc >= map.cols || tr < 0 || tr >= map.rows || !map.walkable[tr][tc]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function smoothTilePath(map, startCol, startRow, rawPath) {
+  if (rawPath.length <= 2) return rawPath;
+  const smoothed = [];
+  let anchorC = startCol;
+  let anchorR = startRow;
+  let idx = 0;
+  while (idx < rawPath.length) {
+    let farthest = idx;
+    for (let j = rawPath.length - 1; j > idx; j--) {
+      if (hasWalkableLineOfSight(map, anchorC, anchorR, rawPath[j].col, rawPath[j].row)) {
+        farthest = j;
+        break;
+      }
+    }
+    smoothed.push(rawPath[farthest]);
+    anchorC = rawPath[farthest].col;
+    anchorR = rawPath[farthest].row;
+    idx = farthest + 1;
+  }
+  return smoothed;
+}
+
+// Fast 4-dir + diagonal-safe A* pathfinder on tile grid with line-of-sight smoothing
 export function findTilePath(map, startCol, startRow, goalCol, goalRow) {
   const sc = Math.max(0, Math.min(map.cols - 1, Math.floor(startCol)));
   const sr = Math.max(0, Math.min(map.rows - 1, Math.floor(startRow)));
@@ -994,7 +1036,7 @@ export function findTilePath(map, startCol, startRow, goalCol, goalRow) {
         k = cameFrom.get(k);
       }
       path.reverse();
-      return path;
+      return smoothTilePath(map, startCol, startRow, path);
     }
 
     const cg = gScore.get(curr) ?? 0;
