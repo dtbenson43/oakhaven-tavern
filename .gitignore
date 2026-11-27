@@ -1,0 +1,21 @@
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+
+# Heavy vector source files (game loads PNGs only)
+**/vector/
+*.ai
+*.cdr
+*.eps
+*.svg
+
+# Unused preview GIFs & redundant POT/single/classic sprite copies (game loads smooth/atlas PNGs)
+character/**/gif/
+character/**/single/
+character/**/single_pot/
+character/**/atlas_pot/
+character/elf_archer/classic/
+character/monster_second_pack/classic/
+character/warrior_free/bodyonly/png/
+graveyard/png/256/

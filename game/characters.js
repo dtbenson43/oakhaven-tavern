@@ -1,0 +1,690 @@
+// Oakhaven Inhabitants — Sims-Style Character State, Needs, Speech/Thought Bubbles & Autonomous AI
+
+import { TILE_SIZE, WAYPOINTS, findTilePath } from "./mapData.js";
+
+const CHAT_SNIPPETS = {
+  maren: [
+    "Fresh honey-ale on tap, folks!",
+    "Keep those muddy boots off my crimson rug!",
+    "Something's been rattling down in the cellar all week…",
+    "Another mug? Put it on Rowan's tab!",
+  ],
+  rowan: [
+    "Ha! Ten gold says I can crack that chest open!",
+    "A true knight never backs down from a tavern wager.",
+    "My blade's sharper than Garrick's wit!",
+    "To Oakhaven—and to glorious adventure!",
+  ],
+  lyra: [
+    "Easy, Rowan. That lock hums with Elven-grade wards.",
+    "My bowstring's ready if anything jumps out.",
+    "Strange tracks near the brook this morning…",
+    "Best cider in the valley, I'll give Maren that.",
+  ],
+  alden: [
+    "Fascinating… the arcane resonance is spiking!",
+    "I'm *mostly* sure this detection charm won't misfire.",
+    "Did I leave my cauldron boiling in the Study?",
+    "Hm, emerald mana traces near the cellar grate…",
+  ],
+  bram: [
+    "Step right up! Genuine Baron's relic, barely cursed!",
+    "Hands off the brass clasps, friend—look with your eyes!",
+    "Finest potions and curiosities south of the ridge!",
+    "A little magic glow only raises the resale value!",
+  ],
+  garrick: [
+    "Nothing beats an honest hammer and a hot hearth.",
+    "Wait till I finish quenching this blade, then ale!",
+    "Did somebody just yell inside the tavern again?",
+    "If Rowan chips another sword, he's paying double.",
+  ],
+  marcus: [
+    "All quiet on the Brookside Bridge… for now.",
+    "Keeping a sharp eye on the Golden Tankard tonight.",
+    "Town watch never sleeps—well, rarely.",
+    "Move along, folks, nothing to fear while I'm on duty!",
+  ],
+  cedric: [
+    "Mark my words—there's critters sipping Maren's kegs!",
+    "Back in my day, goblins at least knocked first.",
+    "Warm fire, good company, and a mystery afoot!",
+    "Hehehe… watch that mage's staff, youngster!",
+  ],
+  pip: [
+    "Ooh! Look at the shiny gold box through the window!",
+    "I saw a green wiggly thing peek through the grate!",
+    "The golden ginkgo leaves look like fallen stars!",
+    "Can I have an adventure too when I grow up?",
+  ],
+  clara: [
+    "The thyme and moon-petals are blooming early!",
+    "Hope the rowdy heroes don't trample my garden.",
+    "Maren promised me a warm stew after sunset.",
+    "Lovely dusk breeze coming off the river.",
+  ],
+  tomas: [
+    "Split ten cords of oak today—earned my pint!",
+    "Campfire's crackling nice tonight.",
+    "Swear I saw a walking stone golem across the bridge…",
+    "Nothing livelier than Oakhaven at sundown.",
+  ],
+  krix: [
+    "*Hiss-snicker* Shiny gold box… mine soon!",
+    "*Blink… blink…* Nobody saw a lizard here.",
+    "Cellar ale smells delicious—and teleporting is thirsty work!",
+  ],
+  gloop: [
+    "*Bloop-bloop!* (Smells like honey ale!)",
+    "*Squish!* Bouncy carpet!",
+    "*Glub!* Shiny bubbles!",
+  ],
+  puff: [
+    "*Puff-puff* Cozy damp cellar… bright noisy upstairs!",
+    "*Wiggle* Friendly mushroom, no fireballs please!",
+  ],
+  grimjaw: [
+    "HAR! Now THAT'S what I call a tavern evening!",
+    "Keep the mugs pouring and the axes swinging!",
+    "Rowan! Next round's on whoever lands the cleanest swing!",
+    "Oakhaven's honey-ale beats any orc camp brew!",
+  ],
+  nix: [
+    "*Giggle-snarl!* Shiny mugs AND a gold box?! Mine!",
+    "Watch your ankles, big-boots!",
+    "Cellar crew rules The Golden Tankard tonight!",
+  ],
+  swoop: [
+    "*Scree-eek!* (Echoes off the tavern rafters!)",
+    "*Flap-flap!* Too many candles down here!",
+  ],
+  rattles: [
+    "*Clack-clack* Quiet evening in the yard…",
+    "Wish they'd invite me for a pint—goes right through me though.",
+    "Nice pumpkins this harvest!",
+  ],
+  bramble: [
+    "*Rumble…* Peaceful mossy glade.",
+    "*Thud…* Watching the brook flow by.",
+    "Tiny village across the bridge looks lively tonight.",
+  ],
+};
+
+export const CHARACTER_DEFS = [
+  {
+    id: "maren",
+    name: "Maren",
+    role: "Tavern Keeper",
+    sprite: "barmaid",
+    traits: ["Warm", "Sharp-Eyed", "Protective"],
+    home: "tavern_bar_behind",
+    haunts: ["tavern_bar_behind", "tavern_bar_north", "tavern_table_sw", "tavern_hearth_left"],
+    icon: "icon_beer",
+    clueId: "clue_keg",
+    clueText: "Maren noticed half a keg of Honey-Ale missing every midnight—and wet green tracks by the grate.",
+    speed: 92,
+  },
+  {
+    id: "rowan",
+    name: "Sir Rowan",
+    role: "Knight-Errant",
+    sprite: "warrior",
+    traits: ["Brave", "Boastful", "Ale-Lover"],
+    home: "tavern_carpet_west",
+    haunts: ["tavern_carpet_west", "tavern_bar_patron1", "tavern_table_se", "market_campfire_w", "forge_door_out"],
+    icon: "icon_sword",
+    clueId: "clue_chest",
+    clueText: "Sir Rowan wagered Bram ten gold coins that the Baron's Cask was warded with magic—and he was right!",
+    speed: 98,
+  },
+  {
+    id: "lyra",
+    name: "Lyra",
+    role: "Elf Ranger",
+    sprite: "elf_archer",
+    traits: ["Keen", "Agile", "Skeptical"],
+    home: "tavern_carpet_east",
+    haunts: ["tavern_carpet_east", "tavern_table_se", "tavern_bar_patron2", "bridge_east", "market_ginkgo"],
+    icon: "icon_shield",
+    clueId: "clue_krix",
+    clueText: "Lyra spotted strange webbed lizard prints leading from the brook into the tavern's cellar drain.",
+    speed: 108,
+  },
+  {
+    id: "alden",
+    name: "Alden",
+    role: "Village Arcanist",
+    sprite: "mage",
+    traits: ["Curious", "Clumsy", "Brilliant"],
+    home: "tavern_lever_front",
+    haunts: ["tavern_lever_front", "tavern_hearth_right", "study_desk", "study_rune", "market_campfire_n"],
+    icon: "icon_magic",
+    clueId: "clue_alden",
+    clueText: "Alden admits his revealing spell bounced off Bram's warded chest and flipped the cellar grate lever!",
+    speed: 92,
+  },
+  {
+    id: "bram",
+    name: "Bram",
+    role: "Traveling Merchant",
+    sprite: "merchant",
+    traits: ["Smooth-Talker", "Greedy", "Dramatic"],
+    home: "tavern_chest_front",
+    haunts: ["tavern_chest_front", "market_stall_front", "tavern_bar_patron2", "market_campfire_e"],
+    icon: "icon_coin",
+    clueId: "clue_chest",
+    clueText: "Bram bought the Baron's Cask off a hooded peddler—unaware Krix the Lizard had been tailing it all week!",
+    speed: 88,
+  },
+  {
+    id: "garrick",
+    name: "Garrick",
+    role: "Master Blacksmith",
+    sprite: "blacksmith",
+    traits: ["Stoic", "Craftsman", "Always Late"],
+    home: "forge_anvil",
+    haunts: ["forge_anvil", "forge_door_out", "tavern_bar_patron1", "market_campfire_w"],
+    icon: "icon_sword",
+    clueId: "clue_lever",
+    clueText: "Garrick forged the tavern cellar's iron grate twenty years ago—only the lever upstairs can unlatch it.",
+    speed: 84,
+  },
+  {
+    id: "marcus",
+    name: "Marcus",
+    role: "Town Watchman",
+    sprite: "guard",
+    traits: ["Dutiful", "Vigilant", "Proud"],
+    home: "patrol_nw",
+    haunts: ["patrol_nw", "tavern_door_outside", "patrol_ne", "patrol_s", "bridge_east"],
+    icon: "icon_shield",
+    clueId: null,
+    clueText: "Guard Marcus keeps his spear polished and listens closely for shouting from inside The Golden Tankard.",
+    speed: 102,
+  },
+  {
+    id: "cedric",
+    name: "Old Cedric",
+    role: "Village Elder",
+    sprite: "oldman",
+    traits: ["Storyteller", "Perceptive", "Witty"],
+    home: "tavern_hearth_left",
+    haunts: ["tavern_hearth_left", "tavern_table_sw", "market_campfire_w", "market_ginkgo"],
+    icon: "icon_beer",
+    clueId: "clue_cedric",
+    clueText: "Old Cedric swore he saw yellow lizard eyes blinking beneath the cellar grate before anyone believed him!",
+    speed: 68,
+  },
+  {
+    id: "pip",
+    name: "Pip",
+    role: "Curious Town Kid",
+    sprite: "town_girl",
+    traits: ["Energetic", "Nosy", "Cheerful"],
+    home: "tavern_window_peek",
+    haunts: ["tavern_window_peek", "market_ginkgo", "market_campfire_n", "garden_center", "bridge_east"],
+    icon: "icon_potion",
+    clueId: null,
+    clueText: "Pip loves peeking into the tavern window and collecting golden ginkgo leaves from the town square.",
+    speed: 108,
+  },
+  {
+    id: "clara",
+    name: "Clara",
+    role: "Village Herbalist",
+    sprite: "female_villager",
+    traits: ["Gentle", "Green-Thumb", "Kind"],
+    home: "garden_center",
+    haunts: ["garden_center", "market_stall_front", "market_campfire_e", "tavern_table_sw"],
+    icon: "icon_potion",
+    clueId: null,
+    clueText: "Clara supplies Maren with fresh rosemary and mint, and sells healing herbs to Alden at the Study.",
+    speed: 86,
+  },
+  {
+    id: "tomas",
+    name: "Tomas",
+    role: "Woodcutter",
+    sprite: "village_man",
+    traits: ["Jovial", "Hardworking", "Sociable"],
+    home: "market_campfire_e",
+    haunts: ["market_campfire_e", "tavern_bar_patron2", "bridge_east", "road_east", "market_ginkgo"],
+    icon: "icon_beer",
+    clueId: null,
+    clueText: "Tomas swears a gentle mossy golem lives across Brookside Bridge, though few villagers dare check.",
+    speed: 90,
+  },
+  {
+    id: "krix",
+    name: "Krix",
+    role: "Cellar Trickster",
+    sprite: "lizard",
+    traits: ["Clever", "Blinky", "Treasure-Fiend"],
+    home: "tavern_grate",
+    haunts: ["tavern_carpet_center", "tavern_chest_front", "tavern_grate_south"],
+    icon: "icon_coin",
+    clueId: "clue_krix",
+    clueText: "Krix snuck into the cellar through the brook drain to steal the Baron's gold—and can teleport in a flash!",
+    speed: 118,
+    startsHidden: true,
+    isCreature: true,
+  },
+  {
+    id: "gloop",
+    name: "Gloop",
+    role: "Ale-Tipsy Slime",
+    sprite: "slime",
+    traits: ["Bouncy", "Thirsty", "Harmless-ish"],
+    home: "tavern_grate",
+    haunts: ["tavern_grate_south", "tavern_carpet_west", "tavern_bar_patron1"],
+    icon: "icon_beer",
+    clueId: null,
+    clueText: "Gloop isn't even evil—it just developed a taste for Maren's honey-ale down in the tavern cellar!",
+    speed: 78,
+    startsHidden: true,
+    isCreature: true,
+  },
+  {
+    id: "puff",
+    name: "Puff",
+    role: "Cellar Sporeling",
+    sprite: "mushroom",
+    traits: ["Shy", "Spongy", "Curious"],
+    home: "tavern_grate",
+    haunts: ["tavern_grate_south", "tavern_hearth_right"],
+    icon: "icon_potion",
+    clueId: null,
+    clueText: "Puff tagged along behind Gloop hoping for warm hearthlight—fireballs were NOT part of the plan.",
+    speed: 74,
+    startsHidden: true,
+    isCreature: true,
+  },
+  {
+    id: "grimjaw",
+    name: "Grimjaw",
+    role: "Tavern Orc Brawler",
+    sprite: "orc",
+    traits: ["Boisterous", "Fearless", "Brawl-Lover"],
+    home: "tavern_table_se",
+    haunts: ["tavern_table_se", "tavern_bar_patron1", "tavern_carpet_center", "market_campfire_w", "forge_door_out"],
+    icon: "icon_sword",
+    clueId: null,
+    clueText: "Grimjaw's a friendly regular who came for the honey-ale—and stayed the second a proper bar brawl broke out!",
+    speed: 96,
+  },
+  {
+    id: "nix",
+    name: "Nix",
+    role: "Scrapper Goblin",
+    sprite: "goblin",
+    traits: ["Scrappy", "Nimble", "Mug-Thief"],
+    home: "tavern_grate",
+    haunts: ["tavern_grate_south", "tavern_carpet_west", "tavern_table_sw"],
+    icon: "icon_coin",
+    clueId: "clue_krix",
+    clueText: "Nix teamed up with Krix in the cellar hoping to raid the tavern kitchen and swipe gold coins during the chaos!",
+    speed: 112,
+    startsHidden: true,
+    isCreature: true,
+  },
+  {
+    id: "swoop",
+    name: "Swoop",
+    role: "Cellar Sonic Bat",
+    sprite: "bat",
+    traits: ["Nocturnal", "Erratic", "Loud"],
+    home: "tavern_grate",
+    haunts: ["tavern_hearth_right", "tavern_carpet_east", "tavern_grate_south"],
+    icon: "icon_magic",
+    clueId: null,
+    clueText: "Swoop roosted beneath the tavern floorboards until Alden's stray spell rattled the cellar grate wide open!",
+    speed: 120,
+    startsHidden: true,
+    isCreature: true,
+    isFlying: true,
+  },
+  {
+    id: "rattles",
+    name: "Rattles",
+    role: "Graveyard Groundskeep",
+    sprite: "skeleton",
+    traits: ["Polite", "Dry Humor", "Nocturnal"],
+    home: "graveyard_inner",
+    haunts: ["graveyard_inner", "graveyard_south", "graveyard_gate"],
+    icon: "icon_potion",
+    clueId: null,
+    clueText: "Rattles minds the Old Graveyard politely and never crosses past the iron gate—except to admire the pumpkins.",
+    speed: 66,
+    isCreature: true,
+  },
+  {
+    id: "bramble",
+    name: "Bramble",
+    role: "Mossy River Golem",
+    sprite: "golem",
+    traits: ["Ancient", "Gentle", "Sleepy"],
+    home: "west_glade",
+    haunts: ["west_glade", "bridge_west"],
+    icon: "icon_shield",
+    clueId: null,
+    clueText: "An ancient stone guardian slumbering peacefully across Brookside Bridge, watching over Oakhaven.",
+    speed: 44,
+    isCreature: true,
+  },
+];
+
+export class Character {
+  constructor(def) {
+    Object.assign(this, def);
+    const wp = WAYPOINTS[def.home] || { col: 18, row: 15 };
+    this.x = wp.col * TILE_SIZE;
+    this.y = wp.row * TILE_SIZE;
+    this.facing = "down";
+    this.path = [];
+    this.visible = !def.startsHidden;
+    this.alpha = this.visible ? 1 : 0;
+
+    // Animation & combat feedback state
+    this.actionAnim = null; // e.g., "attack_right", "win_right", "teleport", "grap_left"
+    this.actionHold = false;
+    this.animTime = Math.random() * 5;
+    this.onActionDone = null;
+    this.hitFlash = 0;      // White flash timer on taking a hit
+    this.dazedTimer = 0;    // Circling comic stars timer
+    this.knockVx = 0;       // Smooth recoil knockback velocity
+    this.knockVy = 0;
+    this.pendingMoveDone = null;
+
+    // Sims Needs (0..100)
+    this.needs = {
+      energy: 68 + Math.random() * 24,
+      hunger: 58 + Math.random() * 30,
+      social: 62 + Math.random() * 28,
+      composure: 78 + Math.random() * 18,
+    };
+
+    // Living state & bubbles
+    this.activity = "Settling in…";
+    this.thought = CHAT_SNIPPETS[def.id]?.[0] || "What a pleasant evening in Oakhaven.";
+    this.speech = null;
+    this.speechTimer = 0;
+    this.thoughtIcon = null;
+    this.thoughtIconTimer = 0;
+    this.idleTimer = 1.5 + Math.random() * 3.5;
+    this.scripted = false; // True when tavern drama directs this character
+    this.targetSpeedMul = 1;
+  }
+
+  get mood() {
+    if (this.needs.composure < 40) return { label: "Alarmed", color: "#e45d5d" };
+    const avg = (this.needs.energy + this.needs.hunger + this.needs.social + this.needs.composure) / 4;
+    if (avg >= 72) return { label: "Delighted", color: "#4bd18c" };
+    if (avg >= 52) return { label: "Intrigued", color: "#eab85c" };
+    return { label: "Restless", color: "#f08a38" };
+  }
+
+  say(text, duration = 4.2, icon = null) {
+    this.speech = text;
+    this.speechTimer = duration;
+    this.thought = text;
+    if (icon) {
+      this.thoughtIcon = icon;
+      this.thoughtIconTimer = duration;
+    }
+  }
+
+  showIcon(iconKey, duration = 3.5) {
+    this.thoughtIcon = iconKey;
+    this.thoughtIconTimer = duration;
+  }
+
+  playClip(clipName, { onDone = null, hold = false } = {}) {
+    this.actionAnim = clipName;
+    this.actionHold = hold;
+    this.animTime = 0;
+    this.onActionDone = onDone;
+  }
+
+  clearAction() {
+    this.actionAnim = null;
+    this.actionHold = false;
+    this.onActionDone = null;
+  }
+
+  faceToward(tx, ty) {
+    const dx = tx - this.x;
+    const dy = ty - this.y;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      this.facing = dx >= 0 ? "right" : "left";
+    } else {
+      this.facing = dy >= 0 ? "down" : "up";
+    }
+  }
+
+  moveToWaypoint(map, wpKey, speedMul = 1, activityText = null, onArrive = null) {
+    const wp = typeof wpKey === "string" ? WAYPOINTS[wpKey] : wpKey;
+    if (!wp) return;
+    const path = findTilePath(map, this.x / TILE_SIZE, this.y / TILE_SIZE, wp.col, wp.row);
+    // Append exact fractional destination at end
+    if (path.length > 0) {
+      path[path.length - 1] = { col: wp.col, row: wp.row };
+    } else {
+      path.push({ col: wp.col, row: wp.row });
+    }
+    this.path = path;
+    this.targetSpeedMul = speedMul;
+    this.pendingMoveDone = onArrive;
+    this.clearAction();
+    if (activityText) this.activity = activityText;
+  }
+
+  takeHit(fromX, fromY, impulse = 135, dazeSec = 0) {
+    this.hitFlash = 0.24;
+    if (dazeSec > 0) this.dazedTimer = Math.max(this.dazedTimer, dazeSec);
+    const dx = this.x - fromX;
+    const dy = this.y - fromY;
+    const dist = Math.hypot(dx, dy) || 1;
+    this.knockVx = (dx / dist) * impulse;
+    this.knockVy = (dy / dist) * impulse;
+  }
+
+  getActiveClip(assets) {
+    const bank = assets.clips[this.sprite];
+    if (!bank) return null;
+    if (this.actionAnim && bank[this.actionAnim]) {
+      return bank[this.actionAnim];
+    }
+    const moving = this.path.length > 0;
+    const key = `${moving ? "walk" : "idle"}_${this.facing}`;
+    return bank[key] || bank[`${moving ? "walk" : "idle"}_down`] || bank.idle_down;
+  }
+
+  update(dt, map, assets, allChars) {
+    if (!this.visible) return;
+
+    this.animTime += dt;
+    if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if (this.dazedTimer > 0) this.dazedTimer = Math.max(0, this.dazedTimer - dt);
+
+    // Smooth knockback recoil clamped inside walkable area
+    if (Math.hypot(this.knockVx, this.knockVy) > 4) {
+      const nx = this.x + this.knockVx * dt;
+      const ny = this.y + this.knockVy * dt;
+      const nc = Math.floor(nx / TILE_SIZE);
+      const nr = Math.floor(ny / TILE_SIZE);
+      if (nr >= 0 && nr < map.rows && nc >= 0 && nc < map.cols && map.walkable[nr][nc]) {
+        this.x = nx;
+        this.y = ny;
+      }
+      const damp = Math.exp(-9 * dt);
+      this.knockVx *= damp;
+      this.knockVy *= damp;
+    } else {
+      this.knockVx = 0;
+      this.knockVy = 0;
+    }
+
+    // Speech & thought bubble timers
+    if (this.speechTimer > 0) {
+      this.speechTimer -= dt;
+      if (this.speechTimer <= 0) this.speech = null;
+    }
+    if (this.thoughtIconTimer > 0) {
+      this.thoughtIconTimer -= dt;
+      if (this.thoughtIconTimer <= 0) this.thoughtIcon = null;
+    }
+
+    // Gentle needs drift
+    const inTavern = this.x > 11 * TILE_SIZE && this.x < 24 * TILE_SIZE && this.y > 4 * TILE_SIZE && this.y < 12 * TILE_SIZE;
+    this.needs.energy = Math.max(20, Math.min(100, this.needs.energy - dt * 0.35 + (inTavern ? dt * 0.25 : 0)));
+    this.needs.hunger = Math.max(25, Math.min(100, this.needs.hunger + (inTavern ? dt * 0.65 : -dt * 0.3)));
+    this.needs.social = Math.max(25, Math.min(100, this.needs.social - dt * 0.22));
+    this.needs.composure = Math.max(15, Math.min(100, this.needs.composure + dt * 0.6));
+
+    // Check one-shot action animation completion
+    if (this.actionAnim) {
+      const clip = this.getActiveClip(assets);
+      if (clip && !clip.loop) {
+        const dur = clip.frames / clip.fps;
+        if (this.animTime >= dur) {
+          const cb = this.onActionDone;
+          if (!this.actionHold) {
+            this.actionAnim = null;
+            this.onActionDone = null;
+            this.animTime = 0;
+          } else {
+            this.animTime = dur - 0.001;
+          }
+          if (cb) cb();
+        }
+      }
+      return; // Pause movement while executing an expressive action clip
+    }
+
+    // Follow A* path smoothly
+    if (this.path.length > 0) {
+      const next = this.path[0];
+      const tx = next.col * TILE_SIZE;
+      const ty = next.row * TILE_SIZE;
+      const dx = tx - this.x;
+      const dy = ty - this.y;
+      const dist = Math.hypot(dx, dy);
+      const step = this.speed * this.targetSpeedMul * dt;
+
+      if (dist <= step || dist < 1.5) {
+        this.x = tx;
+        this.y = ty;
+        this.path.shift();
+        if (this.path.length === 0) {
+          this.targetSpeedMul = 1;
+          this.idleTimer = 3.2 + Math.random() * 4.5;
+          if (this.pendingMoveDone) {
+            const cb = this.pendingMoveDone;
+            this.pendingMoveDone = null;
+            cb();
+          }
+        }
+      } else {
+        this.x += (dx / dist) * step;
+        this.y += (dy / dist) * step;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          this.facing = dx > 0 ? "right" : "left";
+        } else {
+          this.facing = dy > 0 ? "down" : "up";
+        }
+      }
+      return;
+    }
+
+    // Autonomous Sims AI when not under Tavern Event choreography
+    if (!this.scripted) {
+      this.idleTimer -= dt;
+      if (this.idleTimer <= 0) {
+        this._pickAutonomousAction(map, allChars);
+      }
+    }
+  }
+
+  _pickAutonomousAction(map, allChars) {
+    // Chance to chat with someone close by
+    const nearby = allChars.find(
+      (o) =>
+        o !== this &&
+        o.visible &&
+        !o.isCreature &&
+        !this.isCreature &&
+        Math.hypot(o.x - this.x, o.y - this.y) < TILE_SIZE * 2.4
+    );
+
+    if (nearby && Math.random() < 0.42) {
+      this.faceToward(nearby.x, nearby.y);
+      const lines = CHAT_SNIPPETS[this.id] || ["Fine evening!"];
+      const line = lines[Math.floor(Math.random() * lines.length)];
+      this.say(line, 4.0, this.icon);
+      this.activity = `Chatting with ${nearby.name}`;
+      this.needs.social = Math.min(100, this.needs.social + 14);
+      this.idleTimer = 4.5 + Math.random() * 3.5;
+      return;
+    }
+
+    // Otherwise stroll to one of our favorite haunts
+    if (this.haunts && this.haunts.length > 0) {
+      const wpKey = this.haunts[Math.floor(Math.random() * this.haunts.length)];
+      const labelMap = {
+        tavern: "Heading to The Golden Tankard",
+        market: "Strolling through Market Square",
+        forge: "Working at Garrick's Forge",
+        study: "Studying at the Arcane Study",
+        garden: "Tending the herb garden",
+        bridge: "Taking in the river breeze",
+        graveyard: "Tending the Old Graveyard",
+        west: "Resting in the mossy glade",
+        patrol: "Patrolling Oakhaven streets",
+        road: "Walking the east road",
+      };
+      const prefix = wpKey.split("_")[0];
+      this.moveToWaypoint(map, wpKey, 0.92, labelMap[prefix] || "Wandering Oakhaven");
+      if (Math.random() < 0.35) {
+        this.showIcon(this.icon, 3.0);
+      }
+      if (Math.random() < 0.28) {
+        const lines = CHAT_SNIPPETS[this.id];
+        if (lines) this.say(lines[Math.floor(Math.random() * lines.length)], 3.6);
+      }
+    } else {
+      this.idleTimer = 4;
+    }
+  }
+
+  // Optional player Sims-style gentle nudge!
+  applyNudge(nudgeType, map, allChars) {
+    this.scripted = false;
+    if (nudgeType === "tavern") {
+      const spots = ["tavern_bar_patron1", "tavern_bar_patron2", "tavern_carpet_center", "tavern_table_sw", "tavern_table_se"];
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      this.moveToWaypoint(map, spot, 1.12, "Heading to the Tavern for a pint");
+      this.say("A warm mug at The Golden Tankard sounds lovely!", 3.8, "icon_beer");
+      this.needs.hunger = Math.min(100, this.needs.hunger + 12);
+    } else if (nudgeType === "social") {
+      const others = allChars.filter((o) => o !== this && o.visible && !o.isCreature);
+      others.sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y));
+      const target = others[0];
+      if (target) {
+        const col = Math.max(1, Math.min(map.cols - 2, (target.x + (Math.random() < 0.5 ? -44 : 44)) / TILE_SIZE));
+        const row = Math.max(1, Math.min(map.rows - 2, target.y / TILE_SIZE));
+        this.moveToWaypoint(map, { col, row }, 1.05, `Going to chat with ${target.name}`);
+        this.say(`Hey ${target.name}, heard the latest tavern news?`, 3.8, this.icon);
+        this.needs.social = Math.min(100, this.needs.social + 16);
+      }
+    } else {
+      const spots = ["market_campfire_w", "market_ginkgo", "bridge_east", "market_stall_front", "garden_center", "road_east"];
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      this.moveToWaypoint(map, spot, 1.0, "Taking a scenic stroll");
+      this.say("Time to stretch my legs around Oakhaven.", 3.4);
+    }
+  }
+}
+
+export function createCharacters() {
+  return CHARACTER_DEFS.map((def) => new Character(def));
+}

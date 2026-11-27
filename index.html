@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#13110e" />
+  <title>Oakhaven — Living Medieval Town & The Golden Tankard</title>
+  <link rel="icon" type="image/png" href="./character/npc_pack/bonus/icons/icon_beer.png" />
+  <link rel="stylesheet" href="./game/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+      <div class="loading-card">
+        <div class="loading-emblem">
+          <img src="./character/npc_pack/bonus/icons/icon_beer.png" alt="" class="pixel-icon" />
+        </div>
+        <h1>OAKHAVEN</h1>
+        <p class="loading-subtitle">Preparing The Golden Tankard &amp; Village Streets…</p>
+        <div class="loading-bar-track">
+          <div id="loadingBarFill" class="loading-bar-fill"></div>
+        </div>
+        <div id="loadingText" class="loading-text">Loading assets…</div>
+      </div>
+    </div>
+
+    <!-- Top HUD Bar -->
+    <header id="topBar" class="hud-top">
+      <div class="hud-brand">
+        <img src="./character/npc_pack/bonus/icons/icon_beer.png" alt="" class="pixel-icon brand-icon" />
+        <div class="brand-copy">
+          <div class="brand-title">OAKHAVEN</div>
+          <div class="brand-sub" id="clockDisplay">Day 1 · 18:10 · Golden Dusk</div>
+        </div>
+      </div>
+
+      <!-- Live Tavern Event Ticker Pill -->
+      <button id="eventBanner" class="event-banner" title="Click to jump camera to The Golden Tankard Tavern">
+        <span class="event-pulse"></span>
+        <span class="event-tag" id="eventActTag">ACT I</span>
+        <span class="event-text" id="eventTickerText">Commotion inside The Golden Tankard…</span>
+        <span class="event-cta">Go to Tavern ↗</span>
+      </button>
+
+      <!-- Sims Time & Audio Controls -->
+      <div class="hud-controls">
+        <div class="control-group" role="group" aria-label="Simulation speed">
+          <button class="ctrl-btn" data-speed="0" title="Pause (Space)">⏸</button>
+          <button class="ctrl-btn active" data-speed="1" title="Normal speed (1)">1×</button>
+          <button class="ctrl-btn" data-speed="2" title="Fast speed (2)">2×</button>
+          <button class="ctrl-btn" data-speed="3" title="Ultra speed (3)">3×</button>
+        </div>
+        <div class="control-group zoom-group" role="group" aria-label="Zoom">
+          <button id="zoomOutBtn" class="ctrl-btn" title="Zoom out (-)">−</button>
+          <span id="zoomReadout" class="zoom-readout">100%</span>
+          <button id="zoomInBtn" class="ctrl-btn" title="Zoom in (+)">+</button>
+        </div>
+        <button id="soundToggleBtn" class="ctrl-btn icon-only" title="Toggle cozy soundscape (M)">🔇</button>
+        <button id="buildModeBtn" class="ctrl-btn build-btn" title="Open Tile & Prop Map Editor (B)">
+          <span>🛠</span><span class="btn-label"> Edit Map</span>
+        </button>
+        <button id="chronicleToggleBtn" class="ctrl-btn chronicle-btn" title="Tavern Mystery Chronicle (J)">
+          <img src="./character/npc_pack/bonus/icons/icon_magic.png" alt="" class="pixel-icon small-icon" />
+          <span class="btn-label">Clues </span><strong id="clueCounter">0/6</strong>
+        </button>
+      </div>
+    </header>
+
+    <!-- Landmark Quick-Jump Bar (Top-Center below header / Bottom-Center) -->
+    <nav id="landmarkBar" class="landmark-bar" aria-label="Village locations">
+      <button class="landmark-pill active" data-loc="tavern">
+        <img src="./character/npc_pack/bonus/icons/icon_beer.png" alt="" class="pixel-icon" />
+        <span>Tavern</span>
+        <span class="pill-dot"></span>
+      </button>
+      <button class="landmark-pill" data-loc="market">
+        <img src="./character/npc_pack/bonus/icons/icon_coin.png" alt="" class="pixel-icon" />
+        <span>Market</span>
+      </button>
+      <button class="landmark-pill" data-loc="forge">
+        <img src="./character/npc_pack/bonus/icons/icon_sword.png" alt="" class="pixel-icon" />
+        <span>Forge</span>
+      </button>
+      <button class="landmark-pill" data-loc="study">
+        <img src="./character/npc_pack/bonus/icons/icon_magic.png" alt="" class="pixel-icon" />
+        <span>Arcane Study</span>
+      </button>
+      <button class="landmark-pill" data-loc="graveyard">
+        <img src="./character/npc_pack/bonus/icons/icon_potion.png" alt="" class="pixel-icon" />
+        <span>Graveyard</span>
+      </button>
+      <button class="landmark-pill" data-loc="overview">
+        <img src="./character/npc_pack/bonus/icons/icon_shield.png" alt="" class="pixel-icon" />
+        <span>Overview</span>
+      </button>
+    </nav>
+
+    <!-- Sims-Style Selected Character Inspector (Bottom-Left) -->
+    <aside id="inspectorPanel" class="inspector-panel hidden" aria-live="polite">
+      <div class="inspector-header">
+        <div class="portrait-frame">
+          <canvas id="portraitCanvas" width="64" height="64"></canvas>
+          <span id="moodBadge" class="mood-badge" title="Mood"></span>
+        </div>
+        <div class="inspector-identity">
+          <div class="inspector-name-row">
+            <h2 id="inspName">Character</h2>
+            <span id="inspRole" class="role-tag">Villager</span>
+          </div>
+          <div id="inspTraits" class="traits-row"></div>
+          <div id="inspActivity" class="activity-line">Wandering the village…</div>
+        </div>
+        <div class="inspector-actions-top">
+          <button id="followBtn" class="mini-btn" title="Follow character with camera (F)">◎ Follow</button>
+          <button id="closeInspectorBtn" class="mini-btn close-btn" title="Deselect (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div class="inspector-thought" id="inspThought">
+        "Sure is lively inside The Golden Tankard tonight…"
+      </div>
+
+      <div class="needs-grid" id="needsGrid">
+        <div class="need-row">
+          <span class="need-label">Energy</span>
+          <div class="need-track"><div class="need-fill" data-need="energy"></div></div>
+        </div>
+        <div class="need-row">
+          <span class="need-label">Ale &amp; Fare</span>
+          <div class="need-track"><div class="need-fill" data-need="hunger"></div></div>
+        </div>
+        <div class="need-row">
+          <span class="need-label">Social</span>
+          <div class="need-track"><div class="need-fill" data-need="social"></div></div>
+        </div>
+        <div class="need-row">
+          <span class="need-label">Composure</span>
+          <div class="need-track"><div class="need-fill" data-need="composure"></div></div>
+        </div>
+      </div>
+
+      <div class="inspector-clue" id="inspClueBox">
+        <span class="clue-pip">✦</span>
+        <span id="inspClueText"></span>
+      </div>
+
+      <div class="nudge-row" id="nudgeRow">
+        <span class="nudge-label">Nudge:</span>
+        <button class="nudge-btn" data-nudge="tavern">Visit Tavern</button>
+        <button class="nudge-btn" data-nudge="social">Chat Nearby</button>
+        <button class="nudge-btn" data-nudge="wander">Stroll Town</button>
+      </div>
+    </aside>
+
+    <!-- World Object Inspection Card (Bottom-Left alternate when clicking Chest/Lever/Keg) -->
+    <aside id="objectPanel" class="object-panel hidden">
+      <div class="object-header">
+        <div>
+          <h3 id="objTitle">Mysterious Object</h3>
+          <span id="objSubtitle" class="role-tag">Tavern Prop</span>
+        </div>
+        <button id="closeObjBtn" class="mini-btn close-btn">✕</button>
+      </div>
+      <p id="objDesc" class="object-desc"></p>
+      <div class="object-actions" id="objActions"></div>
+    </aside>
+
+    <!-- Tavern Chronicle & Roster Drawer (Right Side, collapsible) -->
+    <aside id="chroniclePanel" class="chronicle-panel hidden">
+      <div class="chronicle-header">
+        <div>
+          <h3>The Golden Tankard Mystery</h3>
+          <p class="chronicle-sub">Observe characters &amp; inspect tavern props to uncover the full story</p>
+        </div>
+        <button id="closeChronicleBtn" class="mini-btn close-btn">✕</button>
+      </div>
+
+      <div class="chronicle-act-box">
+        <div class="act-box-top">
+          <span class="act-badge" id="drawerActBadge">Act I · The Boast &amp; The Bet</span>
+          <button id="advanceActBtn" class="mini-btn accent-btn" title="Skip ahead to the next dramatic beat in the tavern">Next Beat ⏭</button>
+        </div>
+        <p id="drawerActDesc" class="act-desc"></p>
+        <div class="act-progress-track">
+          <div id="actProgressFill" class="act-progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="chronicle-section">
+        <div class="section-heading">Uncovered Clues (<span id="clueCountDetail">0/6</span>)</div>
+        <ul id="clueList" class="clue-list"></ul>
+      </div>
+
+      <div class="chronicle-section">
+        <div class="section-heading">Townsfolk &amp; Guests</div>
+        <div id="rosterList" class="roster-list"></div>
+      </div>
+    </aside>
+
+    <!-- Build Mode / Live Tile Map Editor Dock (Left Side) -->
+    <aside id="editorPanel" class="editor-panel hidden" aria-label="Tile Map Editor">
+      <div class="editor-header">
+        <div>
+          <h3>Map Editor</h3>
+          <div class="editor-sub" id="editorStatusText">Drag to paint · 2-finger pinch/drag to pan</div>
+        </div>
+        <div class="editor-header-btns">
+          <button id="collapseEditorBtn" class="mini-btn mobile-only-btn" title="Collapse or expand palette">⌄</button>
+          <button id="closeEditorBtn" class="mini-btn accent-btn" title="Return to Live Mode (B)">Done</button>
+        </div>
+      </div>
+
+      <div class="editor-toolbar">
+        <div class="ed-btn-group" role="group" aria-label="Editor tools">
+          <button class="ed-tool-btn active" data-tool="paint" title="Paint / Stamp (P)">✎ Paint</button>
+          <button class="ed-tool-btn" data-tool="pan" title="Pan Camera (Hand)">✋ Pan</button>
+          <button class="ed-tool-btn" data-tool="fill" title="Bucket Fill">🪣 Fill</button>
+          <button class="ed-tool-btn" data-tool="eyedropper" title="Pick Tile (Alt+Click)">💧 Pick</button>
+          <button class="ed-tool-btn" data-tool="erase" title="Erase Tile / Prop (E)">⌫</button>
+        </div>
+      </div>
+
+      <div class="editor-subbar">
+        <div class="ed-btn-group" role="group" aria-label="Brush size">
+          <button class="ed-mini-btn active" data-brush="1" title="1x1 brush">1×1</button>
+          <button class="ed-mini-btn" data-brush="2" title="2x2 brush">2×2</button>
+        </div>
+        <div class="ed-btn-group" role="group" aria-label="Overlays">
+          <button id="edGridBtn" class="ed-mini-btn active" title="Toggle Tile Grid (G)">Grid</button>
+          <button id="edWalkBtn" class="ed-mini-btn" title="Show Walkability Overlay (N)">Nav</button>
+        </div>
+        <div class="ed-btn-group" role="group" aria-label="History">
+          <button id="edUndoBtn" class="ed-mini-btn" title="Undo (Ctrl/Cmd+Z)">↶</button>
+          <button id="edRedoBtn" class="ed-mini-btn" title="Redo (Ctrl/Cmd+Y)">↷</button>
+        </div>
+      </div>
+
+      <div class="editor-tabs" role="tablist">
+        <button class="ed-tab active" data-tab="smart">Smart</button>
+        <button class="ed-tab" data-tab="meadow">Meadow</button>
+        <button class="ed-tab" data-tab="castle">Castle</button>
+        <button class="ed-tab" data-tab="dungeon">Dungeon</button>
+        <button class="ed-tab" data-tab="overlays">Fences</button>
+        <button class="ed-tab" data-tab="props">Props</button>
+        <button class="ed-tab" data-tab="walkable">Nav</button>
+      </div>
+
+      <div id="editorWalkBar" class="editor-walkbar hidden">
+        <button class="ed-mini-btn active" data-walk="block">🟥 Block Walking</button>
+        <button class="ed-mini-btn" data-walk="allow">🟩 Allow Walking</button>
+      </div>
+
+      <div id="editorPalette" class="editor-palette"></div>
+
+      <div class="editor-footer">
+        <button id="edExportBtn" class="mini-btn" title="Download custom map JSON">Export JSON</button>
+        <button id="edImportBtn" class="mini-btn" title="Load custom map JSON">Import</button>
+        <button id="edResetBtn" class="mini-btn danger-btn" title="Restore original Oakhaven village">Reset Map</button>
+        <input id="edImportFile" type="file" accept=".json,application/json" style="display:none" />
+      </div>
+    </aside>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <!-- Subtle Controls Hint (Top-Right below controls) -->
+    <div id="controlsHint" class="controls-hint">
+      <span><strong>Drag / WASD</strong> Pan</span>
+      <span>·</span>
+      <span><strong>Scroll</strong> Zoom</span>
+      <span>·</span>
+      <span><strong>Click</strong> Inspect</span>
+      <span>·</span>
+      <span><strong>2× Click</strong> Follow</span>
+    </div>
+  </div>
+
+  <script type="module" src="./game/main.js"></script>
+</body>
+</html>
