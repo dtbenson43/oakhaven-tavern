@@ -8,10 +8,10 @@ export const WORLD_H = MAP_ROWS * TILE_SIZE;
 
 // Camera jump landmarks
 export const LANDMARKS = {
-  tavern:    { label: "The Golden Tankard", x: 17.8 * TILE_SIZE, y: 8.2 * TILE_SIZE, zoom: 1.32 },
+  tavern:    { label: "The Golden Tankard", x: 18.0 * TILE_SIZE, y: 7.8 * TILE_SIZE, zoom: 1.24 },
   market:    { label: "Market Square",      x: 18.0 * TILE_SIZE, y: 16.5 * TILE_SIZE, zoom: 1.15 },
-  forge:     { label: "Garrick's Forge",    x: 8.2 * TILE_SIZE,  y: 9.2 * TILE_SIZE, zoom: 1.35 },
-  study:     { label: "Arcane Study",       x: 28.5 * TILE_SIZE, y: 7.2 * TILE_SIZE, zoom: 1.35 },
+  forge:     { label: "Garrick's Forge",    x: 8.5 * TILE_SIZE,  y: 8.4 * TILE_SIZE, zoom: 1.35 },
+  study:     { label: "Arcane Study",       x: 29.0 * TILE_SIZE, y: 6.4 * TILE_SIZE, zoom: 1.35 },
   graveyard: { label: "Old Graveyard",      x: 34.4 * TILE_SIZE, y: 15.8 * TILE_SIZE, zoom: 1.15 },
   overview:  { label: "Village Overview",   x: 19.0 * TILE_SIZE, y: 12.6 * TILE_SIZE, zoom: 0.62 },
 };
@@ -19,40 +19,40 @@ export const LANDMARKS = {
 // Building rectangles (tile coordinates, inclusive)
 export const ZONES = {
   tavern:    { x1: 11, y1: 2,  x2: 24, y2: 12, floorX1: 12, floorY1: 5, floorX2: 23, floorY2: 11 },
-  forge:     { x1: 6,  y1: 5,  x2: 10, y2: 11, floorX1: 7,  floorY1: 8, floorX2: 9,  floorY2: 10 },
-  study:     { x1: 26, y1: 3,  x2: 31, y2: 9,  floorX1: 27, floorY1: 6, floorX2: 30, floorY2: 8  },
+  forge:     { x1: 6,  y1: 4,  x2: 10, y2: 11, floorX1: 7,  floorY1: 7, floorX2: 9,  floorY2: 10 },
+  study:     { x1: 26, y1: 2,  x2: 31, y2: 9,  floorX1: 27, floorY1: 5, floorX2: 30, floorY2: 8  },
   graveyard: { x1: 32, y1: 11, x2: 36, y2: 21 },
 };
 
 // Named tile waypoints for autonomous Sims routines & Tavern Story choreography
 export const WAYPOINTS = {
   // Tavern interior
-  tavern_bar_behind:    { col: 12.6, row: 7.4 },
-  tavern_bar_north:     { col: 12.6, row: 5.8 },
-  tavern_bar_patron1:   { col: 14.9, row: 6.7 },
-  tavern_bar_patron2:   { col: 14.9, row: 8.2 },
-  tavern_hearth_left:   { col: 16.4, row: 6.1 },
-  tavern_hearth_right:  { col: 18.6, row: 6.1 },
-  tavern_carpet_west:   { col: 16.1, row: 7.9 },
-  tavern_carpet_center: { col: 17.6, row: 8.0 },
-  tavern_carpet_east:   { col: 19.1, row: 7.9 },
-  tavern_table_sw:      { col: 14.6, row: 10.3 },
-  tavern_table_se:      { col: 20.5, row: 9.7 },
-  tavern_chest_front:   { col: 22.4, row: 6.6 },
-  tavern_lever_front:   { col: 20.3, row: 6.1 },
-  tavern_grate:         { col: 22.3, row: 5.8 },
-  tavern_grate_south:   { col: 21.6, row: 7.3 },
-  tavern_door_inside:   { col: 17.8, row: 11.1 },
-  tavern_door_outside:  { col: 17.8, row: 13.4 },
+  tavern_bar_behind:    { col: 12.55, row: 7.4 },
+  tavern_bar_north:     { col: 13.5, row: 5.85 },
+  tavern_bar_patron1:   { col: 15.1, row: 6.85 },
+  tavern_bar_patron2:   { col: 15.1, row: 7.85 },
+  tavern_hearth_left:   { col: 17.35, row: 5.85 },
+  tavern_hearth_right:  { col: 18.65, row: 5.85 },
+  tavern_carpet_west:   { col: 16.4, row: 8.35 },
+  tavern_carpet_center: { col: 18.0, row: 8.35 },
+  tavern_carpet_east:   { col: 19.6, row: 8.35 },
+  tavern_table_sw:      { col: 15.45, row: 10.6 },
+  tavern_table_se:      { col: 20.45, row: 10.6 },
+  tavern_chest_front:   { col: 23.2, row: 6.55 },
+  tavern_lever_front:   { col: 20.6, row: 6.55 },
+  tavern_grate:         { col: 22.5, row: 6.5 },
+  tavern_grate_south:   { col: 21.6, row: 7.65 },
+  tavern_door_inside:   { col: 18.0, row: 11.1 },
+  tavern_door_outside:  { col: 18.0, row: 13.4 },
   tavern_window_peek:   { col: 15.2, row: 13.3 },
 
   // Forge
-  forge_anvil:          { col: 8.2, row: 9.1 },
-  forge_door_out:       { col: 8.2, row: 12.4 },
+  forge_anvil:          { col: 8.45, row: 9.2 },
+  forge_door_out:       { col: 8.5, row: 12.4 },
 
   // Arcane Study
-  study_desk:           { col: 28.5, row: 7.2 },
-  study_rune:           { col: 29.5, row: 7.6 },
+  study_desk:           { col: 28.2, row: 7.45 },
+  study_rune:           { col: 27.5, row: 6.5 },
   study_door_out:       { col: 28.5, row: 10.4 },
 
   // Village Square & Surroundings
@@ -167,7 +167,7 @@ export function resolveWaterTile(isWater, c, r) {
 }
 
 // Determine whether a ground or overlay tile blocks walking by default
-const SOLID_GROUND_REGEX = /^(c_tile_(5|6|7|8|9|10|11|12|21|22|47|48|49|50|51|52|53|54|55|56|58|59|66|67|70|71|73)|d_tile_(5|6|7|8|9|10|11|12|21|22|47|48|49|50|51|52|53|54|55|56)|m_tile_(50|51|52|53|55|56|57|58|59|64|65|66|67))$/;
+const SOLID_GROUND_REGEX = /^(c_tile_(1|2|3|4|5|6|7|8|9|10|11|12|21|22|47|48|49|50|51|52|53|54|55|56|58|59|66|67|70|71|73|74|75|76|77)|d_tile_(1|2|3|4|5|6|7|8|9|10|11|12|21|22|47|48|49|50|51|52|53|54|55|56|66|67|68|69|72|73|74|75)|m_tile_(50|51|52|53|55|56|57|58|59|64|65|66|67))$/;
 const SOLID_OVERLAY_REGEX = /^(m_fence_|g_fence_)/;
 const BRIDGE_DECK_REGEX = /^m_bridge_h_(4|5|6)$/;
 
@@ -333,41 +333,79 @@ export function createTownMap() {
   walkable[15][5] = true;
 
   // Helper to stamp a cutaway stone building (castle or dungeon tileset)
-  const buildRoom = (prefix, x1, y1, x2, y2, doorCols, pillarCols = []) => {
+  // Uses true double-rimmed cutaway walls, pillar crowns + floor bases (T3/T7/T11/T15),
+  // cleanly capped doorway openings (T4/T1), shaded stone steps (T86/T87), and optional recessed north archways.
+  const buildRoom = (prefix, x1, y1, x2, y2, doorCols, pillarCols = [], northDoorCols = []) => {
+    const isCastle = prefix === "c";
+    const nwCorner = isCastle ? "c_tile_74" : "d_tile_72";
+    const neCorner = isCastle ? "c_tile_75" : "d_tile_73";
+    const swCorner = isCastle ? "c_tile_76" : "d_tile_74";
+    const seCorner = isCastle ? "c_tile_77" : "d_tile_75";
+    const vertWall = isCastle ? "c_tile_71" : "d_tile_67";
+    const minDoor = doorCols.length ? Math.min(...doorCols) : -99;
+    const maxDoor = doorCols.length ? Math.max(...doorCols) : -99;
+    const minNDoor = northDoorCols.length ? Math.min(...northDoorCols) : -99;
+    const maxNDoor = northDoorCols.length ? Math.max(...northDoorCols) : -99;
+
     for (let r = y1; r <= y2; r++) {
       for (let c = x1; c <= x2; c++) {
-        // Top wall cap row
+        // Top cutaway wall cap row
         if (r === y1) {
-          ground[r][c] = c === x1 ? `${prefix}_tile_47` : c === x2 ? `${prefix}_tile_49` : `${prefix}_tile_48`;
+          if (northDoorCols.includes(c)) {
+            ground[r][c] = isCastle
+              ? (c === minNDoor ? "c_tile_37" : "c_tile_39")
+              : (c === minNDoor ? "d_tile_18" : "d_tile_16");
+          } else if (c === x1) {
+            ground[r][c] = nwCorner;
+          } else if (c === x2) {
+            ground[r][c] = neCorner;
+          } else if (c === minNDoor - 1) {
+            ground[r][c] = `${prefix}_tile_4`;
+          } else if (c === maxNDoor + 1) {
+            ground[r][c] = `${prefix}_tile_1`;
+          } else if (isCastle && pillarCols.includes(c)) {
+            ground[r][c] = "c_tile_3"; // Marble pillar crown inset in top wall trim!
+          } else {
+            ground[r][c] = `${prefix}_tile_2`;
+          }
           walkable[r][c] = false;
         }
-        // Left & right side walls
-        else if (c === x1 && r < y2) {
-          ground[r][c] = `${prefix}_tile_50`;
-          walkable[r][c] = false;
-        } else if (c === x2 && r < y2) {
-          ground[r][c] = `${prefix}_tile_52`;
+        // Left & right vertical cutaway side walls (double-rimmed!)
+        else if ((c === x1 || c === x2) && r < y2) {
+          ground[r][c] = vertWall;
           walkable[r][c] = false;
         }
-        // Bottom cutaway wall with doorway opening
+        // Bottom cutaway wall with cleanly end-capped doorway steps
         else if (r === y2) {
           if (doorCols.includes(c)) {
-            ground[r][c] = prefix === "c" ? "c_tile_83" : `${prefix}_tile_16`;
+            if (isCastle) {
+              ground[r][c] = c === minDoor ? "c_tile_86" : "c_tile_87";
+            } else {
+              ground[r][c] = c === minDoor ? "d_tile_18" : "d_tile_16";
+            }
             walkable[r][c] = true;
           } else if (c === x1) {
-            ground[r][c] = `${prefix}_tile_53`;
+            ground[r][c] = swCorner;
             walkable[r][c] = false;
           } else if (c === x2) {
-            ground[r][c] = `${prefix}_tile_55`;
+            ground[r][c] = seCorner;
+            walkable[r][c] = false;
+          } else if (c === minDoor - 1) {
+            ground[r][c] = `${prefix}_tile_4`; // Crisp right end-cap flanking doorway
+            walkable[r][c] = false;
+          } else if (c === maxDoor + 1) {
+            ground[r][c] = `${prefix}_tile_1`; // Crisp left end-cap flanking doorway
             walkable[r][c] = false;
           } else {
-            ground[r][c] = `${prefix}_tile_54`;
+            ground[r][c] = `${prefix}_tile_2`;
             walkable[r][c] = false;
           }
         }
         // North interior brick wall (2 rows tall: y1+1 and y1+2)
         else if (r === y1 + 1) {
-          if (pillarCols.includes(c)) {
+          if (northDoorCols.includes(c)) {
+            ground[r][c] = c === minNDoor ? `${prefix}_tile_18` : `${prefix}_tile_16`;
+          } else if (pillarCols.includes(c)) {
             ground[r][c] = `${prefix}_tile_7`;
           } else {
             const bricks = [5, 6, 8, 6];
@@ -375,7 +413,9 @@ export function createTownMap() {
           }
           walkable[r][c] = false;
         } else if (r === y1 + 2) {
-          if (pillarCols.includes(c)) {
+          if (northDoorCols.includes(c)) {
+            ground[r][c] = c === minNDoor ? `${prefix}_tile_18` : `${prefix}_tile_16`;
+          } else if (pillarCols.includes(c)) {
             ground[r][c] = `${prefix}_tile_11`;
           } else {
             const friezes = [9, 10, 12, 10];
@@ -383,12 +423,17 @@ export function createTownMap() {
           }
           walkable[r][c] = false;
         }
-        // Interior stone floor
+        // Interior stone floor (with rounded pillar floor bases T15 under every wall pillar!)
         else {
-          if (r === y1 + 3 && c === x1 + 1) ground[r][c] = `${prefix}_tile_20`;
-          else if (r === y1 + 3) ground[r][c] = `${prefix}_tile_19`;
-          else if (c === x1 + 1) ground[r][c] = `${prefix}_tile_18`;
-          else {
+          if (r === y1 + 3 && pillarCols.includes(c)) {
+            ground[r][c] = `${prefix}_tile_15`;
+          } else if (r === y1 + 3 && c === x1 + 1) {
+            ground[r][c] = `${prefix}_tile_20`;
+          } else if (r === y1 + 3) {
+            ground[r][c] = northDoorCols.includes(c) ? `${prefix}_tile_16` : `${prefix}_tile_19`;
+          } else if (c === x1 + 1) {
+            ground[r][c] = `${prefix}_tile_18`;
+          } else {
             const floors = [16, 17, 16, 14];
             ground[r][c] = `${prefix}_tile_${floors[(c * 3 + r * 7) % floors.length]}`;
           }
@@ -398,35 +443,46 @@ export function createTownMap() {
     }
   };
 
-  // --- STAMP BUILDINGS ---
-  // 1. THE GOLDEN TANKARD TAVERN (cols 11..24, rows 2..12, double door at cols 17..18)
-  buildRoom("c", 11, 2, 24, 12, [17, 18], [15, 20]);
-
-  // Grand Crimson & Gold Tavern Hearth Carpet (cols 15..20, rows 6..9)
-  for (let r = 6; r <= 9; r++) {
-    for (let c = 15; c <= 20; c++) {
-      let tid = 92;
-      if (r === 6 && c === 15) tid = 88;
-      else if (r === 6 && c === 20) tid = 90;
-      else if (r === 6) tid = 89;
-      else if (r === 9 && c === 15) tid = 94;
-      else if (r === 9 && c === 20) tid = 96;
-      else if (r === 9) tid = 95;
-      else if (c === 15) tid = 91;
-      else if (c === 20) tid = 93;
-      overlay[r][c] = `c_tile_${tid}`;
+  // Helper to stamp a framed crimson-and-gold rug rectangle onto overlay[][]
+  const stampRug = (x1, y1, x2, y2) => {
+    for (let r = y1; r <= y2; r++) {
+      for (let c = x1; c <= x2; c++) {
+        let tid = 92;
+        if (r === y1 && c === x1) tid = 88;
+        else if (r === y1 && c === x2) tid = 90;
+        else if (r === y1) tid = 89;
+        else if (r === y2 && c === x1) tid = 94;
+        else if (r === y2 && c === x2) tid = 96;
+        else if (r === y2) tid = 95;
+        else if (c === x1) tid = 91;
+        else if (c === x2) tid = 93;
+        overlay[r][c] = `c_tile_${tid}`;
+      }
     }
-  }
+  };
 
-  // Mysterious Tavern Cellar Grate (cols 22, rows 5..6)
-  ground[5][22] = "c_tile_13";
+  // --- STAMP BUILDINGS ---
+  // 1. THE GOLDEN TANKARD TAVERN (cols 11..24, rows 2..12)
+  // Symmetric north wall: corner niches, pillars at [13, 22], gothic windows + banners, recessed Big Door at [17, 18]
+  buildRoom("c", 11, 2, 24, 12, [17, 18], [13, 22], [17, 18]);
+
+  // Central Grand Crimson Runner Rug leading from North Double Doors to South Stone Steps (cols 17..18, rows 6..10)
+  stampRug(17, 6, 18, 10);
+  // Framed 3x3 Crimson Rugs beneath the SW and SE Dining Tables!
+  stampRug(13, 9, 15, 11);
+  stampRug(20, 9, 22, 11);
+
+  // Mysterious Tavern Cellar Grate (single crisp iron grate directly in front of NE wall pillar base, beside the lever!)
   ground[6][22] = "c_tile_13";
 
-  // 2. BLACKSMITH'S FORGE (cols 6..10, rows 5..11, door at col 8)
-  buildRoom("d", 6, 5, 10, 11, [8], []);
+  // 2. BLACKSMITH'S FORGE (cols 6..10, rows 4..11, door at col 8, central dark pillar at col 8)
+  buildRoom("d", 6, 4, 10, 11, [8], [8]);
+  ground[8][8] = "d_tile_13"; // Dark forge floor drain grate
 
-  // 3. ARCANE STUDY (cols 26..31, rows 3..9, door at col 28)
-  buildRoom("c", 26, 3, 31, 9, [28], []);
+  // 3. ARCANE STUDY (cols 26..31, rows 2..9, door at col 28, marble wall pillar at col 28)
+  buildRoom("c", 26, 2, 31, 9, [28], [28]);
+  // Framed 3x3 Crimson Rug beneath Alden's Study Table (exact Ref Image 2 library proportion!)
+  stampRug(28, 6, 30, 8);
 
   // --- GARDEN WOODEN FENCE (cols 6..11, rows 18..21) ---
   // Draw as props or overlay; mark solid border tiles
@@ -474,59 +530,101 @@ export function createTownMap() {
     }
   };
 
-  // === TAVERN WALL DECOR (row 3..4 north wall) ===
-  addProp({ key: "c_window_2", x: 13.5 * TILE_SIZE, y: 4.15 * TILE_SIZE, w: 46, h: 86, layer: "wall" });
-  addProp({ key: "c_window_3", x: 17.8 * TILE_SIZE, y: 4.25 * TILE_SIZE, w: 88, h: 84, layer: "wall" });
-  addProp({ key: "c_window_2", x: 22.0 * TILE_SIZE, y: 4.15 * TILE_SIZE, w: 46, h: 86, layer: "wall" });
+  // Helper to place tabletop dishes/mugs/candles cleanly sorted JUST above their parent table (tableY + 2)
+  // so tabletop items never clip behind the table AND characters standing in front of the table always draw in front!
+  const addTableItem = (tableX, tableY, dx, dy, spec) => {
+    const iy = tableY + dy;
+    addProp({
+      ...spec,
+      x: tableX + dx,
+      y: iy,
+      layer: "prop",
+      sortOffset: Math.round(tableY - iy) + 2,
+    });
+  };
 
-  addProp({ key: "c_flag_1", x: 16.0 * TILE_SIZE, y: 4.35 * TILE_SIZE, w: 44, h: 64, layer: "wall" });
-  addProp({ key: "c_flag_2", x: 19.6 * TILE_SIZE, y: 4.45 * TILE_SIZE, w: 40, h: 80, layer: "wall" });
-
-  // Animated Wall Torches along Tavern North Wall
-  for (const tc of [14.6, 16.7, 18.9, 21.0]) {
+  // === TAVERN NORTH WALL DECOR (rows 2..4, native 1/4 pack scale!) ===
+  // Corner Arched Flame Niches (cols 12 & 23)
+  for (const tc of [12.5, 23.5]) {
     addProp({
       key: "c_wtorch_1",
       animKeys: ["c_wtorch_1", "c_wtorch_2", "c_wtorch_3", "c_wtorch_4"],
       animFps: 8,
       x: tc * TILE_SIZE,
-      y: 4.3 * TILE_SIZE,
-      w: 38,
-      h: 66,
+      y: 4.44 * TILE_SIZE,
+      w: 42,
+      h: 75,
       layer: "wall",
-      glow: { radius: 170, color: "255, 168, 76", intensity: 0.48 },
+      glow: { radius: 180, color: "255, 168, 76", intensity: 0.48 },
     });
   }
 
-  // Tavern Bookshelf behind north wall
+  // Symmetric Gothic Windows w/ Carved Stone Sills flanked by Tall Crown & Fleur-de-lis Banners
+  addProp({ key: "c_flag_2",   x: 14.22 * TILE_SIZE, y: 4.48 * TILE_SIZE, w: 44, h: 97, layer: "wall" });
+  addProp({ key: "c_window_3", x: 15.30 * TILE_SIZE, y: 4.74 * TILE_SIZE, w: 92, h: 97, layer: "wall" });
+  addProp({ key: "c_flag_1",   x: 16.52 * TILE_SIZE, y: 4.42 * TILE_SIZE, w: 46, h: 67, layer: "wall" });
+
+  addProp({ key: "c_flag_1",   x: 19.48 * TILE_SIZE, y: 4.42 * TILE_SIZE, w: 46, h: 67, layer: "wall" });
+  addProp({ key: "c_window_3", x: 20.70 * TILE_SIZE, y: 4.74 * TILE_SIZE, w: 92, h: 97, layer: "wall" });
+  addProp({ key: "c_flag_2",   x: 21.78 * TILE_SIZE, y: 4.48 * TILE_SIZE, w: 44, h: 97, layer: "wall" });
+
+  // Grand Recessed North Arched Double Door (exact 2-tile portal at cols 17..18!)
   addProp({
-    key: "c_bookshelf_2",
-    x: 17.8 * TILE_SIZE,
-    y: 5.1 * TILE_SIZE,
-    w: 110,
-    h: 96,
+    id: "tavern_door",
+    key: "c_bigdoor_1",
+    x: 18.0 * TILE_SIZE,
+    y: 5.26 * TILE_SIZE,
+    w: 128,
+    h: 169,
     layer: "prop",
-    solidTiles: [[17, 5], [18, 5]],
+    sortOffset: -120,
   });
 
-  // === TAVERN BAR COUNTER & ALE KEGS (West wing) ===
+  // === GRAND COLONNADE: Freestanding Marble Columns + Potted Leafy Plants flanking Central Runner Rug ===
+  for (const [pc, pr, st] of [
+    [16.58, 6.95, [16, 6]],
+    [19.42, 6.95, [19, 6]],
+    [16.58, 10.65, [16, 10]],
+    [19.42, 10.65, [19, 10]],
+  ]) {
+    addProp({
+      key: "c_pillar",
+      x: pc * TILE_SIZE,
+      y: pr * TILE_SIZE,
+      w: 38,
+      h: 151,
+      layer: "prop",
+      solidTiles: [st],
+    });
+    addProp({
+      key: "c_pot_3",
+      x: pc * TILE_SIZE,
+      y: (pr + 0.36) * TILE_SIZE,
+      w: 45,
+      h: 92,
+      layer: "prop",
+    });
+  }
+
+  // === TAVERN WEST WING: Corner Ale Barrels, Bar Counter, Floor Candelabra & SW Dining Table ===
+  // Overlapping NW Corner Barrel Pair (flush beneath west flame niche)
   addProp({
-    key: "c_bookshelf_1",
-    x: 12.4 * TILE_SIZE,
-    y: 5.1 * TILE_SIZE,
-    w: 62,
-    h: 88,
+    key: "c_barrel_1",
+    x: 12.46 * TILE_SIZE,
+    y: 5.95 * TILE_SIZE,
+    w: 58,
+    h: 74,
     layer: "prop",
     solidTiles: [[12, 5]],
   });
   addProp({
     id: "ale_keg",
     key: "c_barrel_3",
-    x: 12.45 * TILE_SIZE,
-    y: 6.45 * TILE_SIZE,
-    w: 48,
-    h: 60,
+    x: 12.92 * TILE_SIZE,
+    y: 6.28 * TILE_SIZE,
+    w: 58,
+    h: 74,
     layer: "prop",
-    solidTiles: [[12, 6]],
     interactive: {
       title: "Golden Tankard Reserve Keg",
       subtitle: "Tavern Ale Cask",
@@ -536,87 +634,71 @@ export function createTownMap() {
       actionType: "ring_bell",
     },
   });
-  addProp({ key: "c_barrel_1", x: 12.45 * TILE_SIZE, y: 8.6 * TILE_SIZE, w: 46, h: 58, layer: "prop", solidTiles: [[12, 8]] });
-  addProp({ key: "c_barrel_2", x: 12.45 * TILE_SIZE, y: 9.6 * TILE_SIZE, w: 46, h: 58, layer: "prop", solidTiles: [[12, 9]] });
 
-  // Bar Counter Tables (col 13.7, rows 6.6 & 8.1)
-  addProp({ key: "c_table", x: 13.75 * TILE_SIZE, y: 6.9 * TILE_SIZE, w: 72, h: 74, layer: "prop", solidTiles: [[13, 6]] });
-  addProp({ key: "c_table", x: 13.75 * TILE_SIZE, y: 8.2 * TILE_SIZE, w: 72, h: 74, layer: "prop", solidTiles: [[13, 7], [13, 8]] });
-  // Bar tabletop items (drawn slightly elevated with higher sortY)
-  addProp({ key: "c_glass_2", x: 13.6 * TILE_SIZE, y: 6.5 * TILE_SIZE, w: 18, h: 21, layer: "prop", sortOffset: 38 });
-  addProp({ key: "c_glass_2", x: 13.9 * TILE_SIZE, y: 7.7 * TILE_SIZE, w: 18, h: 21, layer: "prop", sortOffset: 38 });
-  addProp({ key: "c_plate_2", x: 13.65 * TILE_SIZE, y: 8.1 * TILE_SIZE, w: 22, h: 17, layer: "prop", sortOffset: 38 });
-  addProp({
+  // Bar Counter Table + Rich Tabletop Drinks + Full-Sized Stools
+  const barX = 13.85 * TILE_SIZE;
+  const barY = 7.72 * TILE_SIZE;
+  addProp({ key: "c_chair", x: 14.92 * TILE_SIZE, y: 6.92 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_chair", x: 14.92 * TILE_SIZE, y: 7.72 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_table", x: barX, y: barY, w: 96, h: 102, layer: "prop", solidTiles: [[13, 7]] });
+  addTableItem(barX, barY, -18, -74, {
     key: "c_tcand_1",
     animKeys: ["c_tcand_1", "c_tcand_2", "c_tcand_3"],
     animFps: 7,
-    x: 13.75 * TILE_SIZE,
-    y: 6.1 * TILE_SIZE,
-    w: 28,
-    h: 28,
-    layer: "prop",
-    sortOffset: 44,
-    glow: { radius: 115, color: "255, 194, 98", intensity: 0.42 },
+    w: 30,
+    h: 29,
+    glow: { radius: 125, color: "255, 194, 98", intensity: 0.44 },
   });
+  addTableItem(barX, barY, 18, -68, { key: "c_plate_2", w: 22, h: 17 });
+  addTableItem(barX, barY, -22, -46, { key: "c_glass_2", w: 17, h: 20 });
+  addTableItem(barX, barY, 16, -44, { key: "c_glass_2", w: 17, h: 20 });
 
-  // Bar stools
-  addProp({ key: "c_chair", x: 14.65 * TILE_SIZE, y: 6.7 * TILE_SIZE, w: 28, h: 27, layer: "floor" });
-  addProp({ key: "c_chair", x: 14.65 * TILE_SIZE, y: 8.0 * TILE_SIZE, w: 28, h: 27, layer: "floor" });
-
-  // === TAVERN DINING TABLES & STOOLS ===
-  // South-West Table
-  addProp({ key: "c_chair", x: 13.8 * TILE_SIZE, y: 10.6 * TILE_SIZE, w: 28, h: 27, layer: "floor" });
-  addProp({ key: "c_chair", x: 15.5 * TILE_SIZE, y: 10.6 * TILE_SIZE, w: 28, h: 27, layer: "floor" });
-  addProp({ key: "c_table", x: 14.65 * TILE_SIZE, y: 10.85 * TILE_SIZE, w: 78, h: 78, layer: "prop", solidTiles: [[14, 10]] });
-  addProp({ key: "c_glass_2", x: 14.4 * TILE_SIZE, y: 10.45 * TILE_SIZE, w: 18, h: 21, layer: "prop", sortOffset: 36 });
-  addProp({ key: "c_plate_1", x: 14.88 * TILE_SIZE, y: 10.55 * TILE_SIZE, w: 22, h: 17, layer: "prop", sortOffset: 36 });
-
-  // South-East Heroes Table
-  addProp({ key: "c_chair", x: 20.6 * TILE_SIZE, y: 10.3 * TILE_SIZE, w: 28, h: 27, layer: "floor" });
-  addProp({ key: "c_chair", x: 22.3 * TILE_SIZE, y: 10.3 * TILE_SIZE, w: 28, h: 27, layer: "floor" });
-  addProp({ key: "c_table", x: 21.45 * TILE_SIZE, y: 10.6 * TILE_SIZE, w: 80, h: 80, layer: "prop", solidTiles: [[21, 10]] });
-  addProp({ key: "c_glass_2", x: 21.15 * TILE_SIZE, y: 10.15 * TILE_SIZE, w: 18, h: 21, layer: "prop", sortOffset: 36 });
-  addProp({ key: "c_glass_1", x: 21.72 * TILE_SIZE, y: 10.3 * TILE_SIZE, w: 17, h: 20, layer: "prop", sortOffset: 36 });
-  addProp({
-    key: "c_tcand_1",
-    animKeys: ["c_tcand_1", "c_tcand_2", "c_tcand_3"],
-    animFps: 8,
-    x: 21.45 * TILE_SIZE,
-    y: 10.1 * TILE_SIZE,
-    w: 28,
-    h: 28,
-    layer: "prop",
-    sortOffset: 42,
-    glow: { radius: 120, color: "255, 190, 92", intensity: 0.42 },
-  });
-
-  // Standing Chandeliers flanking tavern entrance
-  for (const cc of [16.15, 19.85]) {
+  // Tall Golden Floor Candelabras lighting West & East Aisles
+  for (const [cc, cr] of [[12.58, 9.28], [23.42, 8.85]]) {
     addProp({
       key: "c_cand_1",
       animKeys: ["c_cand_1", "c_cand_2", "c_cand_3"],
       animFps: 7,
       x: cc * TILE_SIZE,
-      y: 11.45 * TILE_SIZE,
-      w: 58,
-      h: 76,
+      y: cr * TILE_SIZE,
+      w: 90,
+      h: 118,
       layer: "prop",
-      glow: { radius: 155, color: "255, 186, 86", intensity: 0.45 },
+      glow: { radius: 175, color: "255, 186, 86", intensity: 0.48 },
     });
   }
 
-  // === MYSTERIOUS CELLAR AREA (East Wing of Tavern) ===
-  // Cellar ladder/stairs beside grate
-  addProp({ key: "d_ladder_1", x: 23.45 * TILE_SIZE, y: 6.7 * TILE_SIZE, w: 54, h: 42, layer: "floor" });
+  // SW Corner Stacked Crate Cluster (2 organically staggered corner crates)
+  addProp({ key: "c_crate", x: 12.44 * TILE_SIZE, y: 10.94 * TILE_SIZE, w: 62, h: 72, layer: "prop", solidTiles: [[12, 10]] });
+  addProp({ key: "c_crate", x: 12.68 * TILE_SIZE, y: 11.72 * TILE_SIZE, w: 62, h: 72, layer: "prop", solidTiles: [[12, 11]] });
 
-  // Interactive Cellar Lever!
+  // South-West Dining Table centered on 3x3 Framed Crimson Rug (cols 13..15, rows 9..11)
+  const swX = 14.5 * TILE_SIZE;
+  const swY = 11.15 * TILE_SIZE;
+  addProp({ key: "c_chair", x: 13.45 * TILE_SIZE, y: 10.55 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_chair", x: 15.55 * TILE_SIZE, y: 10.22 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_table", x: swX, y: swY, w: 96, h: 102, layer: "prop", solidTiles: [[14, 10]] });
+  addTableItem(swX, swY, -2, -74, {
+    key: "c_tcand_1",
+    animKeys: ["c_tcand_1", "c_tcand_2", "c_tcand_3"],
+    animFps: 8,
+    w: 30,
+    h: 29,
+    glow: { radius: 120, color: "255, 190, 92", intensity: 0.42 },
+  });
+  addTableItem(swX, swY, 22, -68, { key: "c_plate_2", w: 22, h: 17 });
+  addTableItem(swX, swY, -24, -50, { key: "c_glass_2", w: 17, h: 20 });
+  addTableItem(swX, swY, 18, -44, { key: "c_glass_1", w: 17, h: 20 });
+
+  // === TAVERN EAST WING: Cellar Grate + Adjacent Lever + Flush Wall Chest + SE Heroes Table ===
+  // Interactive Cellar Lever sitting RIGHT BESIDE the iron cellar grate (col 21 beside grate at col 22!)
   addProp({
     id: "cellar_lever",
     key: "c_lever_1",
-    x: 20.55 * TILE_SIZE,
-    y: 5.5 * TILE_SIZE,
-    w: 44,
-    h: 34,
+    x: 21.45 * TILE_SIZE,
+    y: 6.72 * TILE_SIZE,
+    w: 72,
+    h: 52,
     layer: "prop",
     stateFrame: 1, // 1 = locked, 4 = pulled open
     interactive: {
@@ -629,14 +711,14 @@ export function createTownMap() {
     },
   });
 
-  // Interactive Baron's Gilded Chest!
+  // Interactive Baron's Gilded Chest sitting FLUSH against the NE wall-to-floor seam!
   addProp({
     id: "baron_chest",
     key: "c_chest_closed",
-    x: 23.15 * TILE_SIZE,
-    y: 5.75 * TILE_SIZE,
-    w: 62,
-    h: 50,
+    x: 23.36 * TILE_SIZE,
+    y: 5.76 * TILE_SIZE,
+    w: 76,
+    h: 61,
     layer: "prop",
     solidTiles: [[23, 5]],
     glow: { radius: 95, color: "255, 222, 105", intensity: 0.35 },
@@ -650,112 +732,151 @@ export function createTownMap() {
     },
   });
 
-  // Tavern Front Double Door (swings open when people pass or during drama!)
-  addProp({
-    id: "tavern_door",
-    key: "c_bigdoor_2",
-    x: 18.0 * TILE_SIZE,
-    y: 12.65 * TILE_SIZE,
-    w: 126,
-    h: 112,
-    layer: "prop",
-    sortOffset: -18,
+  // South-East Heroes Table centered on 3x3 Framed Crimson Rug (cols 20..22, rows 9..11)
+  const seX = 21.5 * TILE_SIZE;
+  const seY = 11.15 * TILE_SIZE;
+  addProp({ key: "c_chair", x: 20.45 * TILE_SIZE, y: 10.22 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_chair", x: 21.52 * TILE_SIZE, y: 9.65 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_chair", x: 22.55 * TILE_SIZE, y: 10.55 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_table", x: seX, y: seY, w: 96, h: 102, layer: "prop", solidTiles: [[21, 10]] });
+  addTableItem(seX, seY, 2, -52, {
+    key: "c_tcand_1",
+    animKeys: ["c_tcand_1", "c_tcand_2", "c_tcand_3"],
+    animFps: 8,
+    w: 30,
+    h: 29,
+    glow: { radius: 125, color: "255, 190, 92", intensity: 0.44 },
   });
+  addTableItem(seX, seY, 0, -76, { key: "c_plate_2", w: 22, h: 17 });
+  addTableItem(seX, seY, -22, -56, { key: "c_plate_1", w: 22, h: 17 });
+  addTableItem(seX, seY, -24, -74, { key: "c_glass_1", w: 17, h: 20 });
+  addTableItem(seX, seY, 24, -72, { key: "c_glass_2", w: 17, h: 20 });
 
-  // Hanging Beer Shop Sign outside Tavern!
+  // SE Corner Overlapping Barrel Pair (mirroring Ref Image 1 SE corner!)
+  addProp({ key: "c_barrel_1", x: 23.52 * TILE_SIZE, y: 10.88 * TILE_SIZE, w: 58, h: 74, layer: "prop" });
+  addProp({ key: "c_barrel_2", x: 23.32 * TILE_SIZE, y: 11.62 * TILE_SIZE, w: 58, h: 74, layer: "prop", solidTiles: [[23, 11]] });
+
+  // Exterior Tavern Entrance Accents (flanking recessed south stone steps!)
   addProp({
     key: "sign_beer",
-    x: 16.0 * TILE_SIZE,
-    y: 13.0 * TILE_SIZE,
+    x: 16.05 * TILE_SIZE,
+    y: 13.02 * TILE_SIZE,
     w: 58,
     h: 58,
     layer: "prop",
     pixel: true,
     glow: { radius: 95, color: "255, 198, 92", intensity: 0.32 },
   });
-  addProp({ key: "c_barrel_1", x: 15.1 * TILE_SIZE, y: 13.0 * TILE_SIZE, w: 42, h: 52, layer: "prop" });
-  addProp({ key: "c_crate", x: 20.6 * TILE_SIZE, y: 13.0 * TILE_SIZE, w: 46, h: 52, layer: "prop" });
-  addProp({ key: "c_pot_3", x: 19.7 * TILE_SIZE, y: 13.05 * TILE_SIZE, w: 36, h: 64, layer: "prop" });
+  addProp({ key: "c_barrel_1", x: 15.05 * TILE_SIZE, y: 13.08 * TILE_SIZE, w: 52, h: 66, layer: "prop" });
+  addProp({ key: "c_crate", x: 20.85 * TILE_SIZE, y: 13.08 * TILE_SIZE, w: 58, h: 66, layer: "prop" });
+  addProp({ key: "c_pot_3", x: 19.85 * TILE_SIZE, y: 13.10 * TILE_SIZE, w: 42, h: 86, layer: "prop" });
 
-  // === BLACKSMITH FORGE FURNISHINGS (cols 6..10, rows 5..11) ===
-  addProp({
-    key: "d_wtorch_1",
-    animKeys: ["d_wtorch_1", "d_wtorch_2", "d_wtorch_3", "d_wtorch_4"],
-    animFps: 8,
-    x: 7.5 * TILE_SIZE,
-    y: 7.25 * TILE_SIZE,
-    w: 36,
-    h: 62,
-    layer: "wall",
-    glow: { radius: 130, color: "255, 130, 50", intensity: 0.45 },
-  });
-  addProp({
-    key: "d_wtorch_1",
-    animKeys: ["d_wtorch_1", "d_wtorch_2", "d_wtorch_3", "d_wtorch_4"],
-    animFps: 7,
-    x: 9.5 * TILE_SIZE,
-    y: 7.25 * TILE_SIZE,
-    w: 36,
-    h: 62,
-    layer: "wall",
-    glow: { radius: 130, color: "255, 130, 50", intensity: 0.45 },
-  });
+  // === BLACKSMITH FORGE FURNISHINGS (cols 6..10, rows 4..11) ===
+  // Dark Dungeon Wall Flame Niches flanking central dungeon pillar (col 8)
+  for (const fc of [7.48, 9.52]) {
+    addProp({
+      key: "d_wtorch_1",
+      animKeys: ["d_wtorch_1", "d_wtorch_2", "d_wtorch_3", "d_wtorch_4"],
+      animFps: 8,
+      x: fc * TILE_SIZE,
+      y: 6.44 * TILE_SIZE,
+      w: 42,
+      h: 75,
+      layer: "wall",
+      glow: { radius: 145, color: "255, 130, 50", intensity: 0.46 },
+    });
+  }
+  // Glowing Forge Hearthfire (NE corner)
   addProp({
     key: "m_fireplace",
-    x: 9.4 * TILE_SIZE,
-    y: 8.6 * TILE_SIZE,
-    w: 58,
-    h: 38,
+    x: 9.45 * TILE_SIZE,
+    y: 7.85 * TILE_SIZE,
+    w: 66,
+    h: 44,
     layer: "prop",
-    solidTiles: [[9, 8]],
-    glow: { radius: 195, color: "255, 138, 56", intensity: 0.72 },
+    solidTiles: [[9, 7]],
+    glow: { radius: 205, color: "255, 138, 56", intensity: 0.74 },
   });
-  addProp({ key: "c_table", x: 7.45 * TILE_SIZE, y: 9.8 * TILE_SIZE, w: 58, h: 60, layer: "prop", solidTiles: [[7, 9]] });
-  addProp({ key: "item_sword", x: 7.32 * TILE_SIZE, y: 9.4 * TILE_SIZE, w: 56, h: 56, layer: "prop", pixel: true, sortOffset: 38 });
-  addProp({ key: "item_shield", x: 7.62 * TILE_SIZE, y: 9.5 * TILE_SIZE, w: 56, h: 56, layer: "prop", pixel: true, sortOffset: 38 });
-  addProp({ key: "c_barrel_3", x: 9.5 * TILE_SIZE, y: 10.3 * TILE_SIZE, w: 42, h: 52, layer: "prop", solidTiles: [[9, 10]] });
+  // Blacksmith Workbench Table + Sword & Shield + Stool (tucked cleanly inside west stone rim)
+  const fgX = 7.72 * TILE_SIZE;
+  const fgY = 9.32 * TILE_SIZE;
+  addProp({ key: "c_chair", x: 7.72 * TILE_SIZE, y: 10.18 * TILE_SIZE, w: 46, h: 45, layer: "floor" });
+  addProp({ key: "c_table", x: fgX, y: fgY, w: 80, h: 86, layer: "prop", solidTiles: [[7, 8]] });
+  addTableItem(fgX, fgY, -14, -44, { key: "item_sword", w: 54, h: 54, pixel: true });
+  addTableItem(fgX, fgY, 15, -40, { key: "item_shield", w: 52, h: 52, pixel: true });
+  // Overlapping Quench Water Barrel Pair (SE corner)
+  addProp({ key: "c_barrel_1", x: 9.52 * TILE_SIZE, y: 9.95 * TILE_SIZE, w: 52, h: 66, layer: "prop" });
+  addProp({ key: "c_barrel_3", x: 9.35 * TILE_SIZE, y: 10.65 * TILE_SIZE, w: 52, h: 66, layer: "prop", solidTiles: [[9, 10]] });
   addProp({ key: "sign_sword", x: 7.2 * TILE_SIZE, y: 11.9 * TILE_SIZE, w: 52, h: 52, layer: "prop", pixel: true });
   addProp({ key: "sign_shield", x: 9.8 * TILE_SIZE, y: 11.9 * TILE_SIZE, w: 52, h: 52, layer: "prop", pixel: true });
 
-  // === ARCANE STUDY FURNISHINGS (cols 26..31, rows 3..9) ===
-  addProp({ key: "c_window_1", x: 28.5 * TILE_SIZE, y: 5.1 * TILE_SIZE, w: 44, h: 80, layer: "wall" });
+  // === ARCANE STUDY FURNISHINGS (cols 26..31, rows 2..9 — Reference Image 2 Library!) ===
+  // Wall Sconce Torch (col 27) & Tall Bookshelf flush against wall-to-floor seam (cols 29..30, beside col 28 pillar!)
   addProp({
-    key: "c_wtorch_1",
-    animKeys: ["c_wtorch_1", "c_wtorch_2", "c_wtorch_3", "c_wtorch_4"],
+    key: "c_torch_1",
+    animKeys: ["c_torch_1", "c_torch_2", "c_torch_3", "c_torch_4"],
     animFps: 8,
-    x: 27.4 * TILE_SIZE,
-    y: 5.25 * TILE_SIZE,
-    w: 36,
-    h: 62,
+    x: 27.52 * TILE_SIZE,
+    y: 4.35 * TILE_SIZE,
+    w: 58,
+    h: 55,
     layer: "wall",
-    glow: { radius: 130, color: "130, 175, 255", intensity: 0.42 },
+    glow: { radius: 150, color: "140, 185, 255", intensity: 0.46 },
   });
+  // Arcane Treasure Chest sitting flush against NW wall-to-floor seam (col 27)
   addProp({
-    key: "c_wtorch_1",
-    animKeys: ["c_wtorch_1", "c_wtorch_2", "c_wtorch_3", "c_wtorch_4"],
-    animFps: 7,
-    x: 29.8 * TILE_SIZE,
-    y: 5.25 * TILE_SIZE,
-    w: 36,
-    h: 62,
-    layer: "wall",
-    glow: { radius: 130, color: "130, 175, 255", intensity: 0.42 },
+    key: "c_chest_full2",
+    x: 27.52 * TILE_SIZE,
+    y: 5.56 * TILE_SIZE,
+    w: 72,
+    h: 58,
+    layer: "prop",
+    solidTiles: [[27, 5]],
+    glow: { radius: 85, color: "120, 195, 255", intensity: 0.34 },
   });
-  addProp({ key: "c_bookshelf_1", x: 27.5 * TILE_SIZE, y: 6.2 * TILE_SIZE, w: 62, h: 88, layer: "prop", solidTiles: [[27, 6]] });
-  addProp({ key: "c_bookshelf_2", x: 30.1 * TILE_SIZE, y: 6.2 * TILE_SIZE, w: 80, h: 74, layer: "prop", solidTiles: [[30, 6]] });
+  // Tall Narrow Bookshelf flush from top wall cornice down onto floor seam (exact Ref Image 2 technique!)
+  addProp({
+    key: "c_bookshelf_1",
+    x: 29.92 * TILE_SIZE,
+    y: 5.46 * TILE_SIZE,
+    w: 114,
+    h: 162,
+    layer: "prop",
+    sortOffset: -16,
+    solidTiles: [[29, 5], [30, 5]],
+  });
+  // Glowing Square Arcane Floor Button tucked against left wall (Ref Image 2 style!)
   addProp({
     key: "c_btn_2",
-    x: 29.5 * TILE_SIZE,
-    y: 7.8 * TILE_SIZE,
-    w: 48,
-    h: 48,
+    x: 27.52 * TILE_SIZE,
+    y: 6.52 * TILE_SIZE,
+    w: 58,
+    h: 58,
     layer: "floor",
-    glow: { radius: 100, color: "110, 195, 255", intensity: 0.35 },
+    glow: { radius: 110, color: "110, 195, 255", intensity: 0.38 },
   });
-  addProp({ key: "c_pot_2", x: 27.4 * TILE_SIZE, y: 8.25 * TILE_SIZE, w: 38, h: 48, layer: "prop", solidTiles: [[27, 8]] });
-  addProp({ key: "c_pot_3", x: 30.4 * TILE_SIZE, y: 8.25 * TILE_SIZE, w: 38, h: 66, layer: "prop", solidTiles: [[30, 8]] });
-  addProp({ key: "sign_magic", x: 27.4 * TILE_SIZE, y: 9.85 * TILE_SIZE, w: 52, h: 52, layer: "prop", pixel: true });
-  addProp({ key: "sign_potion", x: 29.9 * TILE_SIZE, y: 9.85 * TILE_SIZE, w: 52, h: 52, layer: "prop", pixel: true });
+  // Study Table centered on 3x3 Framed Crimson Rug (cols 28..30, rows 6..8) with Stools, Candle, Plate & Mugs!
+  const stX = 29.5 * TILE_SIZE;
+  const stY = 8.08 * TILE_SIZE;
+  addProp({ key: "c_chair", x: 28.45 * TILE_SIZE, y: 7.62 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_chair", x: 30.48 * TILE_SIZE, y: 7.12 * TILE_SIZE, w: 49, h: 48, layer: "floor" });
+  addProp({ key: "c_table", x: stX, y: stY, w: 94, h: 100, layer: "prop", solidTiles: [[29, 7]] });
+  addTableItem(stX, stY, -2, -72, {
+    key: "c_tcand_1",
+    animKeys: ["c_tcand_1", "c_tcand_2", "c_tcand_3"],
+    animFps: 8,
+    w: 30,
+    h: 29,
+    glow: { radius: 120, color: "255, 200, 110", intensity: 0.44 },
+  });
+  addTableItem(stX, stY, 22, -62, { key: "c_plate_2", w: 22, h: 17 });
+  addTableItem(stX, stY, -22, -48, { key: "c_glass_2", w: 17, h: 20 });
+  addTableItem(stX, stY, 18, -44, { key: "c_glass_1", w: 17, h: 20 });
+  // Potted Leafy Plant in SW corner + Glinting Golden Key on stone floor!
+  addProp({ key: "c_pot_3", x: 27.48 * TILE_SIZE, y: 8.66 * TILE_SIZE, w: 45, h: 92, layer: "prop", solidTiles: [[27, 8]] });
+  addProp({ key: "c_key_1", x: 27.62 * TILE_SIZE, y: 7.58 * TILE_SIZE, w: 32, h: 34, layer: "floor" });
+  addProp({ key: "sign_magic", x: 27.35 * TILE_SIZE, y: 9.85 * TILE_SIZE, w: 52, h: 52, layer: "prop", pixel: true });
+  addProp({ key: "sign_potion", x: 29.85 * TILE_SIZE, y: 9.85 * TILE_SIZE, w: 52, h: 52, layer: "prop", pixel: true });
 
   // === MARKET SQUARE & VILLAGE PLAZA ===
   // Merchant Bram's Stall (Tent + Crates + Sign)
@@ -870,8 +991,8 @@ export function createTownMap() {
     [0.9, 3.0, "m_tree_1"], [1.4, 5.5, "m_tree_3"], [0.8, 8.2, "m_tree_2"],
     [1.0, 21.8, "m_tree_4"], [1.3, 24.4, "m_tree_1"],
     // North meadow framing
-    [6.2, 2.8, "m_tree_3"], [8.4, 2.4, "m_tree_1"], [9.9, 3.5, "m_tree_4"],
-    [25.6, 2.2, "m_tree_2"], [33.5, 3.2, "m_tree_3"], [35.6, 5.4, "m_tree_1"], [34.2, 8.0, "m_tree_4"],
+    [6.2, 2.5, "m_tree_3"], [8.4, 2.2, "m_tree_1"], [10.0, 2.8, "m_tree_4"],
+    [25.5, 1.9, "m_tree_2"], [33.5, 3.2, "m_tree_3"], [35.6, 5.4, "m_tree_1"], [34.2, 8.0, "m_tree_4"],
     // South village border woods
     [6.4, 24.1, "m_tree_3"], [9.5, 24.4, "m_tree_1"], [12.8, 23.6, "m_tree_4"],
     [15.2, 24.2, "m_tree_2"], [21.6, 23.9, "m_tree_3"], [24.8, 24.3, "m_tree_1"],

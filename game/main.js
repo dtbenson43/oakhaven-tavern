@@ -1,12 +1,14 @@
 // Oakhaven Main Entry — Camera Pan/Zoom, Character Selection, Sims HUD & Main Loop
 
 import { AssetStore } from "./assets.js";
-import { createTownMap, LANDMARKS, TILE_SIZE, WORLD_W, WORLD_H } from "./mapData.js";
+import { createTownMap, LANDMARKS, WAYPOINTS, TILE_SIZE, WORLD_W, WORLD_H } from "./mapData.js";
 import { createCharacters, resolveCharacterSeparation } from "./characters.js";
 import { TavernEventDirector, CLUE_DEFS } from "./tavernEvent.js";
 import { TownRenderer } from "./renderer.js";
 import { SoundEngine } from "./audio.js";
 import { MapEditor, SMART_BRUSHES, TILE_PALETTES, PROP_TEMPLATES } from "./editor.js";
+import { MindBridge } from "../src/bridge/mindBridge.ts";
+import { MindUiController } from "../src/bridge/mindUi.ts";
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 2.4;
@@ -138,6 +140,42 @@ class OakhavenGame {
     this.director = new TavernEventDirector(this.map, this.chars, this.sound, (ev) =>
       this._handleDirectorEvent(ev)
     );
+    this.director.scriptedActsEnabled = false;
+
+    // Attach extracted deterministic Mind Engine + Mind Inspector / AI Settings UI
+    this.mindBridge = new MindBridge({
+      onWorldEvent: () => {
+        this._syncEventBanner();
+        if (!this.uiRefs.chroniclePanel.classList.contains("hidden")) {
+          this.mindUi?.renderWorldFeed();
+          this._renderChronicleLists();
+        }
+      },
+      onTrace: () => {
+        this.mindUi?.syncStats();
+        if (this.selectedChar) this._syncInspector();
+        if (!this.uiRefs.chroniclePanel.classList.contains("hidden")) {
+          this.mindUi?.renderWorldFeed();
+          this._renderChronicleLists();
+        }
+      },
+      onToast: (msg) => this._showToast(msg),
+    });
+    this.mindBridge.attach(this.map, this.chars, WAYPOINTS, this.sound, this.director);
+
+    this.mindUi = new MindUiController(this.mindBridge, {
+      onModeChanged: (mode) => {
+        this.director.scriptedActsEnabled = mode === "brawl";
+        if (mode === "brawl") {
+          this.director.startAct(0, false);
+        }
+        this._syncEventBanner();
+        this._renderChronicleLists();
+        if (this.selectedChar) this._syncInspector();
+      },
+      onShowToast: (msg) => this._showToast(msg),
+    });
+
     this.renderer = new TownRenderer(this.canvas, this.map, this.assets);
     this.editor = new MapEditor(this.map, this.renderer, this.director, (reason) =>
       this._handleEditorChange(reason)
@@ -370,7 +408,11 @@ class OakhavenGame {
 
     // Keyboard Controls
     window.addEventListener("keydown", (e) => {
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if (
+        e.target.tagName === "INPUT" ||
+        e.target.tagName === "TEXTAREA" ||
+        e.target.tagName === "SELECT"
+      ) return;
       const k = e.key.toLowerCase();
       this.keys.add(k);
 
@@ -471,7 +513,11 @@ class OakhavenGame {
       btn.addEventListener("click", () => {
         if (!this.selectedChar) return;
         this.sound.playSelect();
-        this.selectedChar.applyNudge(btn.dataset.nudge, this.map, this.chars);
+        if (this.mindBridge?.simMode === "minds" && this.mindBridge.getNpc(this.selectedChar.id)) {
+          this.mindBridge.nudgeNpc(this.selectedChar.id, btn.dataset.nudge);
+        } else {
+          this.selectedChar.applyNudge(btn.dataset.nudge, this.map, this.chars);
+        }
         this._syncInspector();
       });
     });
@@ -918,6 +964,11 @@ class OakhavenGame {
       btn.className = "mini-btn accent-btn";
       btn.textContent = info.actionLabel;
       btn.addEventListener("click", () => {
+        if (this.mindBridge?.simMode === "minds") {
+          this.mindBridge.emitPropInteraction(info.actionType);
+          this._showToast(`World event emitted (${info.title}) — watch nearby minds react!`);
+          return;
+        }
         if (info.actionType === "toggle_lever") {
           this.director.toggleLeverManually();
           this._showToast("Lever pulled! Listen to the cellar grate…");
@@ -969,9 +1020,17 @@ class OakhavenGame {
 
     // Hide nudges for wild creatures
     this.uiRefs.nudgeRow.style.display = ch.isCreature ? "none" : "flex";
+
+    // Sync extracted Mind Engine inspector tabs (spot, presence, beliefs, memories, traces)
+    this.mindUi?.syncInspectorForCharacter(ch.id);
   }
 
   _syncEventBanner() {
+    if (this.mindBridge?.simMode === "minds") {
+      this.uiRefs.eventActTag.textContent = this.mindBridge.isLiveLlm ? "LIVE AI" : "MINDS";
+      this.uiRefs.eventTickerText.textContent = this.mindBridge.headline;
+      return;
+    }
     const act = this.director.currentAct;
     this.uiRefs.eventActTag.textContent = act.tag;
     this.uiRefs.eventTickerText.textContent = act.ticker;
@@ -981,25 +1040,36 @@ class OakhavenGame {
   }
 
   _renderChronicleLists() {
-    const count = this.director.foundClues.size;
-    const total = CLUE_DEFS.length;
-    this.uiRefs.clueCounter.textContent = `${count}/${total}`;
-    this.uiRefs.clueCountDetail.textContent = `${count}/${total}`;
+    const isMinds = this.mindBridge?.simMode === "minds";
+    if (isMinds) {
+      this.uiRefs.clueCounter.textContent = String(this.mindBridge.stats.totalCalls);
+      this.mindUi?.renderWorldFeed();
+    } else {
+      const count = this.director.foundClues.size;
+      const total = CLUE_DEFS.length;
+      this.uiRefs.clueCounter.textContent = `${count}/${total}`;
+      this.uiRefs.clueCountDetail.textContent = `${count}/${total}`;
 
-    this.uiRefs.clueList.innerHTML = CLUE_DEFS.map((c) => {
-      const found = this.director.foundClues.has(c.id);
-      return `<li class="clue-item ${found ? "found" : ""}">
-        ${found ? `<strong>✦ ${c.title}:</strong> ${c.summary}` : `🔒 <em>Undiscovered — inspect Tavern guests & props</em>`}
-      </li>`;
-    }).join("");
+      this.uiRefs.clueList.innerHTML = CLUE_DEFS.map((c) => {
+        const found = this.director.foundClues.has(c.id);
+        return `<li class="clue-item ${found ? "found" : ""}">
+          ${found ? `<strong>✦ ${c.title}:</strong> ${c.summary}` : `🔒 <em>Undiscovered — inspect Tavern guests & props</em>`}
+        </li>`;
+      }).join("");
+    }
 
+    const thinkingSet = isMinds ? new Set(this.mindBridge.engine.getThinkingNpcIds()) : new Set();
     this.uiRefs.rosterList.innerHTML = this.chars
       .filter((c) => c.visible)
       .map((c) => {
         const sel = this.selectedChar === c ? "selected" : "";
+        const npc = isMinds ? this.mindBridge.getNpc(c.id) : null;
+        const sub = npc
+          ? `${this.mindBridge.world.getLocation(npc.locationId).getSpot(npc.spotId).name} · ${npc.mind.beliefs.length}B${thinkingSet.has(c.id) ? " 💭" : ""}`
+          : c.role;
         return `<button class="roster-btn ${sel}" data-char="${c.id}">
           <span class="roster-name">${c.name}</span>
-          <span class="roster-sub">${c.role}</span>
+          <span class="roster-sub">${sub}</span>
         </button>`;
       })
       .join("");
@@ -1143,9 +1213,15 @@ class OakhavenGame {
     this.sound.updateListener(this.camera.x, this.camera.y, this.camera.zoom);
     this.uiRefs.zoomReadout.textContent = `${Math.round(this.camera.zoom * 100)}%`;
 
-    // 2. Advance simulation (~2.2 in-game mins/sec so evening visibly deepens into candlelit night!)
-    if (simDt > 0) {
+    // 2. Advance simulation (Mind Engine drives clock & villager minds; Brawl mode advances scripted acts)
+    if (this.mindBridge?.simMode === "minds") {
+      this.mindBridge.update(simDt);
+      this.gameMinutes = this.mindBridge.minute;
+    } else if (simDt > 0) {
       this.gameMinutes += simDt * 2.2;
+    }
+
+    if (simDt > 0) {
       this.director.update(simDt, this.assets);
       for (const ch of this.chars) {
         ch.update(simDt, this.map, this.assets, this.chars);

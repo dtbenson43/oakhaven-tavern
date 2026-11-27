@@ -119,13 +119,13 @@ export class TownRenderer {
         life: Math.random(),
       });
     }
-    // Embers from campfire (18, 17.4) & forge (9.4, 8.6)
+    // Embers from campfire (18, 17.4) & forge (9.45, 7.55)
     for (let i = 0; i < 18; i++) {
       const isForge = i < 7;
       this.particles.push({
         kind: "ember",
-        originX: (isForge ? 9.4 : 18.0) * TILE_SIZE,
-        originY: (isForge ? 8.3 : 17.1) * TILE_SIZE,
+        originX: (isForge ? 9.45 : 18.0) * TILE_SIZE,
+        originY: (isForge ? 7.55 : 17.1) * TILE_SIZE,
         x: 0,
         y: 0,
         life: Math.random(),
@@ -133,15 +133,15 @@ export class TownRenderer {
         drift: (Math.random() - 0.5) * 18,
       });
     }
-    // Mysterious emerald bubbles rising from the tavern cellar grate (22.5, 5.8)!
+    // Mysterious emerald bubbles rising from the tavern cellar grate (22.5, 6.5)!
     for (let i = 0; i < 9; i++) {
       this.particles.push({
         kind: "bubble",
         originX: 22.5 * TILE_SIZE,
-        originY: 5.9 * TILE_SIZE,
+        originY: 6.55 * TILE_SIZE,
         life: Math.random(),
         speed: 0.35 + Math.random() * 0.35,
-        offsetX: (Math.random() - 0.5) * 38,
+        offsetX: (Math.random() - 0.5) * 34,
       });
     }
   }
@@ -409,7 +409,7 @@ export class TownRenderer {
     ctx.save();
     // Soft green glow inside the cellar grate
     const gx = 22.5 * TILE_SIZE;
-    const gy = 5.95 * TILE_SIZE;
+    const gy = 6.5 * TILE_SIZE;
     const pulse = 0.22 + Math.sin(this.clock * 3.2) * 0.1;
     const grad = ctx.createRadialGradient(gx, gy, 4, gx, gy, 46);
     grad.addColorStop(0, `rgba(92, 240, 154, ${pulse * intensity})`);
@@ -843,12 +843,14 @@ export class TownRenderer {
       this._drawNameTag(ctx, state.hoveredProp.x, state.hoveredProp.y - state.hoveredProp.h - 10, state.hoveredProp.interactive.title);
     }
 
-    // 3. Thought icon bubbles & Speech bubbles!
-    // Only show speech/thought bubbles when reasonably readable (zoom >= 0.55)
+    // 3. Thought icon bubbles, AI Thinking clouds & Speech bubbles!
+    // Only show speech/thought bubbles when reasonably readable (zoom >= 0.52)
     if (zoom >= 0.52) {
       for (const ch of state.chars) {
         if (!ch.visible) continue;
-        if (ch.speech) {
+        if (ch.isThinking) {
+          this._drawThinkingCloud(ctx, ch, state.selectedChar === ch);
+        } else if (ch.speech) {
           this._drawSpeechBubble(ctx, ch, state.selectedChar === ch);
         } else if (ch.thoughtIcon) {
           this._drawThoughtIcon(ctx, ch, state.selectedChar === ch);
@@ -944,6 +946,28 @@ export class TownRenderer {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, x, ry + ph / 2 + 0.5);
+    ctx.restore();
+  }
+
+  _drawThinkingCloud(ctx, ch, hasPlumbob) {
+    const bx = ch.x + 18;
+    const by = ch.y - (hasPlumbob ? 88 : 66) + Math.sin(this.clock * 3.6 + ch.bobPhase) * 2.5;
+    ctx.save();
+    ctx.fillStyle = "rgba(25, 22, 34, 0.92)";
+    ctx.strokeStyle = "rgba(130, 206, 255, 0.85)";
+    ctx.lineWidth = 1.6;
+    this._roundRect(ctx, bx - 18, by - 12, 36, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated pulsing thinking dots
+    for (let i = 0; i < 3; i++) {
+      const pulse = 0.4 + 0.6 * Math.max(0, Math.sin(this.clock * 5.2 - i * 0.9));
+      ctx.fillStyle = `rgba(154, 224, 255, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(bx - 8 + i * 8, by - 1, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

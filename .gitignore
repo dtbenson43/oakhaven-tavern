@@ -1,7 +1,12 @@
-# OS & editor junk
+# OS, dependencies & build outputs
 .DS_Store
 Thumbs.db
 *.swp
+node_modules/
+dist/
+logs/
+.env
+.env.local
 
 # Heavy vector source files (game loads PNGs only)
 **/vector/

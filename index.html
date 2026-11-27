@@ -54,6 +54,7 @@
           <button class="ctrl-btn active" data-speed="1" title="Normal speed (1)">1×</button>
           <button class="ctrl-btn" data-speed="2" title="Fast speed (2)">2×</button>
           <button class="ctrl-btn" data-speed="3" title="Ultra speed (3)">3×</button>
+          <button id="stepTickBtn" class="ctrl-btn" title="Step Mind Engine +1 minute">+1m</button>
         </div>
         <div class="control-group zoom-group" role="group" aria-label="Zoom">
           <button id="zoomOutBtn" class="ctrl-btn" title="Zoom out (-)">−</button>
@@ -61,12 +62,15 @@
           <button id="zoomInBtn" class="ctrl-btn" title="Zoom in (+)">+</button>
         </div>
         <button id="soundToggleBtn" class="ctrl-btn icon-only" title="Toggle cozy soundscape (M)">🔇</button>
+        <button id="aiSetupBtn" class="ctrl-btn ai-btn" title="Configure AI Minds, LLM Provider & Mode">
+          <span id="aiModeDot" class="ai-dot mock"></span><span id="aiBtnText"> Minds</span>
+        </button>
         <button id="buildModeBtn" class="ctrl-btn build-btn" title="Open Tile & Prop Map Editor (B)">
           <span>🛠</span><span class="btn-label"> Edit Map</span>
         </button>
-        <button id="chronicleToggleBtn" class="ctrl-btn chronicle-btn" title="Tavern Mystery Chronicle (J)">
+        <button id="chronicleToggleBtn" class="ctrl-btn chronicle-btn" title="World Log & Chronicle (J)">
           <img src="./character/npc_pack/bonus/icons/icon_magic.png" alt="" class="pixel-icon small-icon" />
-          <span class="btn-label">Clues </span><strong id="clueCounter">0/6</strong>
+          <span class="btn-label">Log </span><strong id="clueCounter">0/6</strong>
         </button>
       </div>
     </header>
@@ -100,7 +104,7 @@
       </button>
     </nav>
 
-    <!-- Sims-Style Selected Character Inspector (Bottom-Left) -->
+    <!-- Sims-Style Selected Character & Mind Inspector (Bottom-Left) -->
     <aside id="inspectorPanel" class="inspector-panel hidden" aria-live="polite">
       <div class="inspector-header">
         <div class="portrait-frame">
@@ -113,6 +117,7 @@
             <span id="inspRole" class="role-tag">Villager</span>
           </div>
           <div id="inspTraits" class="traits-row"></div>
+          <div id="inspSpotLine" class="spot-line"></div>
           <div id="inspActivity" class="activity-line">Wandering the village…</div>
         </div>
         <div class="inspector-actions-top">
@@ -121,40 +126,53 @@
         </div>
       </div>
 
-      <div class="inspector-thought" id="inspThought">
-        "Sure is lively inside The Golden Tankard tonight…"
+      <div class="inspector-tabs" role="tablist">
+        <button class="insp-tab active" data-insp-tab="overview">Overview</button>
+        <button class="insp-tab" data-insp-tab="mind">Mind &amp; Beliefs</button>
+        <button class="insp-tab" data-insp-tab="traces">Traces</button>
       </div>
 
-      <div class="needs-grid" id="needsGrid">
-        <div class="need-row">
-          <span class="need-label">Energy</span>
-          <div class="need-track"><div class="need-fill" data-need="energy"></div></div>
+      <div id="inspTabOverview" class="insp-tab-body">
+        <div class="inspector-thought" id="inspThought">
+          "Sure is lively inside The Golden Tankard tonight…"
         </div>
-        <div class="need-row">
-          <span class="need-label">Ale &amp; Fare</span>
-          <div class="need-track"><div class="need-fill" data-need="hunger"></div></div>
+
+        <div id="inspPresenceBox" class="presence-box"></div>
+
+        <div class="needs-grid" id="needsGrid">
+          <div class="need-row">
+            <span class="need-label">Energy</span>
+            <div class="need-track"><div class="need-fill" data-need="energy"></div></div>
+          </div>
+          <div class="need-row">
+            <span class="need-label">Ale &amp; Fare</span>
+            <div class="need-track"><div class="need-fill" data-need="hunger"></div></div>
+          </div>
+          <div class="need-row">
+            <span class="need-label">Social</span>
+            <div class="need-track"><div class="need-fill" data-need="social"></div></div>
+          </div>
+          <div class="need-row">
+            <span class="need-label">Composure</span>
+            <div class="need-track"><div class="need-fill" data-need="composure"></div></div>
+          </div>
         </div>
-        <div class="need-row">
-          <span class="need-label">Social</span>
-          <div class="need-track"><div class="need-fill" data-need="social"></div></div>
+
+        <div class="inspector-clue" id="inspClueBox">
+          <span class="clue-pip">✦</span>
+          <span id="inspClueText"></span>
         </div>
-        <div class="need-row">
-          <span class="need-label">Composure</span>
-          <div class="need-track"><div class="need-fill" data-need="composure"></div></div>
+
+        <div class="nudge-row" id="nudgeRow">
+          <span class="nudge-label">Cue:</span>
+          <button class="nudge-btn" data-nudge="tavern">Tavern Rumor</button>
+          <button class="nudge-btn" data-nudge="social">Notice Nearby</button>
+          <button class="nudge-btn" data-nudge="wander">Investigate</button>
         </div>
       </div>
 
-      <div class="inspector-clue" id="inspClueBox">
-        <span class="clue-pip">✦</span>
-        <span id="inspClueText"></span>
-      </div>
-
-      <div class="nudge-row" id="nudgeRow">
-        <span class="nudge-label">Nudge:</span>
-        <button class="nudge-btn" data-nudge="tavern">Visit Tavern</button>
-        <button class="nudge-btn" data-nudge="social">Chat Nearby</button>
-        <button class="nudge-btn" data-nudge="wander">Stroll Town</button>
-      </div>
+      <div id="inspTabMind" class="insp-tab-body mind-scroll hidden"></div>
+      <div id="inspTabTraces" class="insp-tab-body mind-scroll hidden"></div>
     </aside>
 
     <!-- World Object Inspection Card (Bottom-Left alternate when clicking Chest/Lever/Keg) -->
@@ -170,30 +188,51 @@
       <div class="object-actions" id="objActions"></div>
     </aside>
 
-    <!-- Tavern Chronicle & Roster Drawer (Right Side, collapsible) -->
+    <!-- World Log, Chronicle & Roster Drawer (Right Side, collapsible) -->
     <aside id="chroniclePanel" class="chronicle-panel hidden">
       <div class="chronicle-header">
         <div>
-          <h3>The Golden Tankard Mystery</h3>
-          <p class="chronicle-sub">Observe characters &amp; inspect tavern props to uncover the full story</p>
+          <h3>Oakhaven Chronicle</h3>
+          <p class="chronicle-sub">Live world events, villager decisions &amp; town roster</p>
         </div>
-        <button id="closeChronicleBtn" class="mini-btn close-btn">✕</button>
-      </div>
-
-      <div class="chronicle-act-box">
-        <div class="act-box-top">
-          <span class="act-badge" id="drawerActBadge">Act I · The Boast &amp; The Bet</span>
-          <button id="advanceActBtn" class="mini-btn accent-btn" title="Skip ahead to the next dramatic beat in the tavern">Next Beat ⏭</button>
-        </div>
-        <p id="drawerActDesc" class="act-desc"></p>
-        <div class="act-progress-track">
-          <div id="actProgressFill" class="act-progress-fill"></div>
+        <div class="editor-header-btns">
+          <button id="exportLogBtn" class="mini-btn" title="Download full JSON run log">Export</button>
+          <button id="closeChronicleBtn" class="mini-btn close-btn">✕</button>
         </div>
       </div>
 
-      <div class="chronicle-section">
-        <div class="section-heading">Uncovered Clues (<span id="clueCountDetail">0/6</span>)</div>
-        <ul id="clueList" class="clue-list"></ul>
+      <!-- Living Minds Live Feed & World Event Injector -->
+      <div id="chronicleMindSection" class="chronicle-mode-group">
+        <div class="cue-injector-row">
+          <input id="cueInput" class="mind-input" type="text" placeholder="Drop a world event in the Tavern…" />
+          <button id="emitCueBtn" class="mini-btn accent-btn">Emit</button>
+        </div>
+        <div class="feed-filter-row">
+          <button class="feed-filter-btn active" data-feed-filter="all">All</button>
+          <button class="feed-filter-btn" data-feed-filter="speech">Speech</button>
+          <button class="feed-filter-btn" data-feed-filter="decisions">Minds</button>
+          <button class="feed-filter-btn" data-feed-filter="world">World</button>
+        </div>
+        <div id="mindFeedList" class="mind-feed-list"></div>
+      </div>
+
+      <!-- Scripted Tavern Brawl Show Section (shown in Brawl mode) -->
+      <div id="chronicleBrawlSection" class="chronicle-mode-group hidden">
+        <div class="chronicle-act-box">
+          <div class="act-box-top">
+            <span class="act-badge" id="drawerActBadge">Act I · The Boast &amp; The Bet</span>
+            <button id="advanceActBtn" class="mini-btn accent-btn" title="Skip ahead to the next dramatic beat in the tavern">Next Beat ⏭</button>
+          </div>
+          <p id="drawerActDesc" class="act-desc"></p>
+          <div class="act-progress-track">
+            <div id="actProgressFill" class="act-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="chronicle-section">
+          <div class="section-heading">Uncovered Clues (<span id="clueCountDetail">0/6</span>)</div>
+          <ul id="clueList" class="clue-list"></ul>
+        </div>
       </div>
 
       <div class="chronicle-section">
@@ -201,6 +240,73 @@
         <div id="rosterList" class="roster-list"></div>
       </div>
     </aside>
+
+    <!-- AI Minds & Simulation Mode Settings Modal -->
+    <div id="aiModal" class="ai-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="AI Minds Settings">
+      <div class="ai-modal-card">
+        <div class="ai-modal-header">
+          <div>
+            <h3>Oakhaven Minds</h3>
+            <p class="chronicle-sub">Deterministic world truth + subjective NPC cognition</p>
+          </div>
+          <button id="closeAiModalBtn" class="mini-btn close-btn">✕</button>
+        </div>
+
+        <div class="ai-field">
+          <label class="ai-label">Simulation Mode</label>
+          <div class="ai-segmented">
+            <button id="simModeMindsBtn" class="ai-seg-btn active">Living Minds (Spots + Beliefs)</button>
+            <button id="simModeBrawlBtn" class="ai-seg-btn">Tavern Brawl Show</button>
+          </div>
+        </div>
+
+        <div class="ai-field">
+          <label class="ai-label">Cognition Backend</label>
+          <div class="ai-segmented">
+            <button id="cognitionModeMockBtn" class="ai-seg-btn active">Offline Mock (Free)</button>
+            <button id="cognitionModeLlmBtn" class="ai-seg-btn">Live LLM API</button>
+          </div>
+        </div>
+
+        <div id="llmConfigFields" class="ai-llm-fields hidden">
+          <div class="ai-field">
+            <label class="ai-label" for="providerSelect">Provider</label>
+            <select id="providerSelect" class="mind-input"></select>
+            <div id="providerNote" class="ai-hint"></div>
+          </div>
+
+          <div id="endpointRow" class="ai-field hidden">
+            <label class="ai-label" for="endpointInput">Base URL</label>
+            <input id="endpointInput" class="mind-input" type="text" placeholder="http://localhost:1234/v1" />
+          </div>
+
+          <div class="ai-field">
+            <label class="ai-label" for="apiKeyInput">API Key (stays in your browser)</label>
+            <input id="apiKeyInput" class="mind-input" type="password" autocomplete="off" placeholder="sk-..." />
+            <label class="ai-check-row">
+              <input id="rememberKeyCheck" type="checkbox" />
+              <span>Remember key in browser localStorage</span>
+            </label>
+          </div>
+
+          <div class="ai-field">
+            <label class="ai-label" for="modelInput">Model</label>
+            <div class="ai-model-row">
+              <input id="modelInput" class="mind-input" type="text" list="modelDatalist" placeholder="inception/mercury-2" />
+              <datalist id="modelDatalist"></datalist>
+              <button id="fetchModelsBtn" class="mini-btn">Fetch Models</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="aiStatsBar" class="ai-stats-bar">Ready</div>
+
+        <div class="ai-modal-footer">
+          <button id="resetMindsBtn" class="mini-btn danger-btn">Reset 18:00</button>
+          <button id="applyAiBtn" class="mini-btn accent-btn">Apply &amp; Close</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Build Mode / Live Tile Map Editor Dock (Left Side) -->
     <aside id="editorPanel" class="editor-panel hidden" aria-label="Tile Map Editor">
@@ -280,6 +386,6 @@
     </div>
   </div>
 
-  <script type="module" src="./game/main.js?v=3"></script>
+  <script type="module" src="./game/main.js"></script>
 </body>
 </html>

@@ -60,9 +60,9 @@ export class AssetStore {
 
     // Castle tiles for Tavern & Arcane Study cutaway interiors
     const castleTiles = [
-      5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-      47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 58, 59, 66, 67, 70, 71, 73,
-      82, 83, 84, 88, 89, 90, 91, 92, 93, 94, 95, 96,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+      37, 39, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 58, 59, 66, 67, 70, 71, 73, 74, 75, 76, 77,
+      82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96,
     ];
     for (const n of castleTiles) {
       add(`c_tile_${n}`, `./castle/png/tiles/Tile (${n}).png`);
@@ -70,8 +70,8 @@ export class AssetStore {
 
     // Dungeon tiles for Blacksmith Forge cutaway
     const dungeonTiles = [
-      5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22,
-      47, 48, 49, 50, 51, 52, 53, 54, 55, 56,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
+      47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 66, 67, 68, 69, 72, 73, 74, 75,
     ];
     for (const n of dungeonTiles) {
       add(`d_tile_${n}`, `./dungeon/png/tiles/Tile (${n}).png`);
@@ -255,6 +255,15 @@ export class AssetStore {
     add("ch_merchant_grap_right", `./character/npc_pack/png/atlas/merchant_idle_right_grap.png`);
     add("ch_merchant_grap_left", `./character/npc_pack/png/atlas/merchant_idle_left_grap.png`);
 
+    // King Aldric (custom pixel-crafted royal sprite set!)
+    for (const clip of [
+      "idle_down", "idle_up", "idle_left", "idle_right",
+      "walk_down", "walk_up", "walk_left", "walk_right",
+      "toast_down",
+    ]) {
+      add(`ch_king_${clip}`, `./character/king/png/atlas/king_${clip}.png`);
+    }
+
     // Warrior
     for (const clip of [
       "idle_down", "idle_up", "walk_down", "walk_up", "walk_left", "walk_right",
@@ -412,6 +421,18 @@ export class AssetStore {
     this.clips.guard.win_left = autoRow("ch_guard_win_left", 64, 64, 8.5, 32, 48, false, true);
     this.clips.merchant.grap_right = autoRow("ch_merchant_grap_right", 64, 64, 10, 32, 48, true, true);
     this.clips.merchant.grap_left = autoRow("ch_merchant_grap_left", 64, 64, 10, 32, 48, true, true);
+
+    this.clips.king = {
+      idle_down: autoRow("ch_king_idle_down", 64, 64, 6, 32, 48, true, true),
+      idle_up: autoRow("ch_king_idle_up", 64, 64, 6, 32, 48, true, true),
+      idle_left: autoRow("ch_king_idle_left", 64, 64, 6, 32, 48, true, true),
+      idle_right: autoRow("ch_king_idle_right", 64, 64, 6, 32, 48, true, true),
+      walk_down: autoRow("ch_king_walk_down", 64, 64, 9, 32, 48, true, true),
+      walk_up: autoRow("ch_king_walk_up", 64, 64, 9, 32, 48, true, true),
+      walk_left: autoRow("ch_king_walk_left", 64, 64, 9, 32, 48, true, true),
+      walk_right: autoRow("ch_king_walk_right", 64, 64, 9, 32, 48, true, true),
+      toast_down: autoRow("ch_king_toast_down", 64, 64, 8, 32, 48, false, true),
+    };
 
     // Warrior: NOTE verified from sprite sheet — walk_left/right and attack_left/right filenames are swapped in pack!
     this.clips.warrior = {

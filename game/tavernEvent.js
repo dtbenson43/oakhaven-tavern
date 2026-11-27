@@ -61,6 +61,7 @@ export class TavernEventDirector {
 
     this.actIndex = 0;
     this.actTime = 0;
+    this.scriptedActsEnabled = true;
     this.firedBeats = new Set();
     this.foundClues = new Set();
 
@@ -180,7 +181,7 @@ export class TavernEventDirector {
       // ACT I — The Boast & The Bet
       if (this.leverProp) this.leverProp.key = "c_lever_1";
       if (this.chestProp) this.chestProp.key = "c_chest_closed";
-      if (this.doorProp) this.doorProp.key = "c_bigdoor_2";
+      if (this.doorProp) this.doorProp.key = "c_bigdoor_1";
 
       for (const cr of [krix, nix, gloop, puff, swoop]) cr.visible = false;
       for (const ch of [rowan, lyra, alden, bram, maren, cedric, grimjaw]) ch.scripted = true;
@@ -560,22 +561,24 @@ export class TavernEventDirector {
   // =========================================================================
 
   update(dt, assets) {
-    this.actTime += dt;
+    if (this.scriptedActsEnabled) {
+      this.actTime += dt;
 
-    // Run delayed combat impact callbacks
-    for (let i = this.scheduledCallbacks.length - 1; i >= 0; i--) {
-      const sc = this.scheduledCallbacks[i];
-      sc.t -= dt;
-      if (sc.t <= 0) {
-        this.scheduledCallbacks.splice(i, 1);
-        sc.fn();
+      // Run delayed combat impact callbacks
+      for (let i = this.scheduledCallbacks.length - 1; i >= 0; i--) {
+        const sc = this.scheduledCallbacks[i];
+        sc.t -= dt;
+        if (sc.t <= 0) {
+          this.scheduledCallbacks.splice(i, 1);
+          sc.fn();
+        }
       }
-    }
 
-    if (this.actIndex === 0) this._updateAct1();
-    else if (this.actIndex === 1) this._updateAct2();
-    else if (this.actIndex === 2) this._updateAct3();
-    else if (this.actIndex === 3) this._updateAct4();
+      if (this.actIndex === 0) this._updateAct1();
+      else if (this.actIndex === 1) this._updateAct2();
+      else if (this.actIndex === 2) this._updateAct3();
+      else if (this.actIndex === 3) this._updateAct4();
+    }
 
     // Update aimed projectiles with continuous trails!
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -687,7 +690,7 @@ export class TavernEventDirector {
       if (ft.life >= ft.maxLife) this.floatingTexts.splice(i, 1);
     }
 
-    if (this.actTime >= this.currentAct.duration) {
+    if (this.scriptedActsEnabled && this.actTime >= this.currentAct.duration) {
       this.advanceToNextAct();
     }
   }
@@ -1056,7 +1059,7 @@ export class TavernEventDirector {
           onDone: () => { krix.visible = false; },
         });
       }
-      if (this.doorProp) this.doorProp.key = "c_bigdoor_2";
+      if (this.doorProp) this.doorProp.key = "c_bigdoor_1";
     });
 
     this._once("a4_celebrate", 3.4, () => {

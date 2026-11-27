@@ -108,6 +108,12 @@ const CHAT_SNIPPETS = {
     "*Thud…* Watching the brook flow by.",
     "Tiny village across the bridge looks lively tonight.",
   ],
+  king: [
+    "A fine vintage, Maren! Almost rivals the royal cellars!",
+    "Pay no mind to the crown—tonight I am merely a guest.",
+    "Now that gilded cask looks remarkably like the Baron's missing heirloom…",
+    "Raise your cups, Oakhaven! Good hearth, good company!",
+  ],
 };
 
 export const CHARACTER_DEFS = [
@@ -214,6 +220,19 @@ export const CHARACTER_DEFS = [
     clueId: "clue_cedric",
     clueText: "Old Cedric swore he saw yellow lizard eyes blinking beneath the cellar grate before anyone believed him!",
     speed: 68,
+  },
+  {
+    id: "king",
+    name: "King Aldric",
+    role: "Visiting Monarch",
+    sprite: "king",
+    traits: ["Regal", "Generous", "Observant"],
+    home: "tavern_hearth_right",
+    haunts: ["tavern_hearth_right", "tavern_carpet_center", "tavern_bar_patron1", "tavern_table_se", "market_campfire_n"],
+    icon: "icon_coin",
+    clueId: null,
+    clueText: "King Aldric rode into Oakhaven to sample Maren's celebrated honey-ale—and quietly see whether the Baron's missing cask really surfaced here.",
+    speed: 82,
   },
   {
     id: "pip",
