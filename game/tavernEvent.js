@@ -121,7 +121,7 @@ export class TavernEventDirector {
   }
 
   ringBarBell() {
-    this.sound.playSelect();
+    this.sound.playGlass();
     const maren = this.byId.get("maren");
     if (maren) {
       maren.say("Coming right up—fresh Golden Tankard ale!", 3.8, "icon_beer");
@@ -144,6 +144,9 @@ export class TavernEventDirector {
     this.actTime = 0;
     this.firedBeats.clear();
     this.scheduledCallbacks.length = 0;
+
+    // Crossfade adaptive medieval music between cozy Tavern and energetic Brawl!
+    this.sound.setMusicMode(index === 1 || index === 2 ? "brawl" : "tavern");
 
     const act = ACTS[index];
     if (!isInitial && this.onEventNotify) {
@@ -318,10 +321,19 @@ export class TavernEventDirector {
         // Rich impact particles right between attacker & target!
         this.emitSparks(midX, midY, 16, sparkColor);
         this.emitRing(midX, midY, 54, ringColor, 0.36);
-        if (aleSplash) this.emitAleSplash(target.x, target.y - 18, 14);
-        if (spores) this.emitSporeCloud(attacker.x, attacker.y - 16, 20);
+        if (aleSplash) {
+          this.emitAleSplash(target.x, target.y - 18, 14);
+          this.sound.playAleSplash();
+        }
+        if (spores) {
+          this.emitSporeCloud(attacker.x, attacker.y - 16, 20);
+          this.sound.playSpore();
+        } else if (attacker.sprite === "orc") {
+          this.sound.playAxe();
+        } else {
+          this.sound.playSword();
+        }
         if (callout) this.addFloatingText(callout, target.x, target.y - 44, calloutColor);
-        this.sound.playLever();
       });
     };
 
@@ -368,6 +380,7 @@ export class TavernEventDirector {
 
       if (kind === "arrow") this.sound.playArrow();
       else if (kind === "fireball") this.sound.playFireball();
+      else if (kind === "sonic") this.sound.playSonic();
       else this.sound.playMagic();
 
       this.projectiles.push({
@@ -696,6 +709,7 @@ export class TavernEventDirector {
       bram.facing = "left";
       bram.playClip("grap_left");
       bram.say("Behold! The Baron's Gilded Cask—priceless gold inside!", 4.2, "icon_coin");
+      this.sound.playCoin();
     });
 
     this._once("a1_2", 4.5, () => {
@@ -706,12 +720,14 @@ export class TavernEventDirector {
     this._once("a1_3", 8.0, () => {
       grimjaw.faceToward(rowan.x, rowan.y);
       grimjaw.say("HAR! Count me in if anything jumps outta that box!", 3.8, "icon_beer");
+      this.sound.playLaugh();
     });
 
     this._once("a1_4", 11.4, () => {
       lyra.faceToward(22.5 * TILE_SIZE, 5.9 * TILE_SIZE);
       lyra.say("Shh—do you hear rattling under the iron grate?", 3.6, "icon_shield");
       cedric.say("Told ya! Yellow eyes peeked up at the ale kegs!", 3.8, "icon_beer");
+      this.sound.playGlass();
     });
 
     this._once("a1_5", 15.2, () => {
@@ -753,7 +769,7 @@ export class TavernEventDirector {
           this.emitMagicStars(ix, iy, 20, "#d49cff");
           this.emitRing(ix, iy, 58, "200, 130, 255", 0.4);
           this.addFloatingText("✦ DEFLECTED! ✦", ix, iy - 26, "#d7a8ff");
-          this.sound.playMagic();
+          this.sound.playRicochet();
 
           // Leg 2: Ricochet straight from Chest into Cellar Lever!
           this.projectiles.push({
@@ -784,6 +800,8 @@ export class TavernEventDirector {
 
     this._once("a2_emerge1", 4.6, () => {
       // Gloop, Puff & Nix pour out of the unlocked cellar grate!
+      this.sound.playGasp();
+      this.sound.playSlime();
       this._place(gloop, "tavern_grate", "down");
       gloop.visible = true;
       this.spawnDust(gloop.x, gloop.y);
@@ -808,7 +826,7 @@ export class TavernEventDirector {
       krix.y = dest.row * TILE_SIZE;
       krix.visible = true;
       krix.facing = "left";
-      this.sound.playMagic();
+      this.sound.playTeleport();
       this.spawnTeleportFx(krix.x, krix.y);
       krix.playClip("teleport");
       krix.activity = "Warping in to heist the Cask!";
@@ -976,6 +994,8 @@ export class TavernEventDirector {
             intensity: 0.85,
           });
           this.emitAleSplash(fx, fy, 22);
+          this.sound.playSlime();
+          this.sound.playAleSplash();
           maren.say("ALDEN! NOT ON MY CARPET!!", 3.6, "icon_beer");
           gloop.playClip("die_b", {
             onDone: () => { gloop.visible = false; },
@@ -1030,7 +1050,7 @@ export class TavernEventDirector {
       if (krix.visible) {
         krix.facing = "left";
         krix.say("*Blink…* Fine, keep your shiny box! Catch ya next brew!", 3.4, "icon_coin");
-        this.sound.playMagic();
+        this.sound.playTeleport();
         this.spawnTeleportFx(krix.x, krix.y);
         krix.playClip("teleport", {
           onDone: () => { krix.visible = false; },
@@ -1041,6 +1061,8 @@ export class TavernEventDirector {
 
     this._once("a4_celebrate", 3.4, () => {
       this.sound.playCheer();
+      this.sound.playCoin();
+      this.sound.playGlass();
       rowan.playClip("win_right");
       lyra.playClip("win_left");
       alden.playClip("win_right");

@@ -859,6 +859,7 @@ class OakhavenGame {
 
     this.selectedChar = ch;
     this.sound.playSelect();
+    this.sound.playVoice(ch);
 
     if (lockFollow) {
       this.following = true;
@@ -1122,6 +1123,7 @@ class OakhavenGame {
     this.camera.y += (this.camera.targetY - this.camera.y) * lerp;
     this.camera.zoom += (this.camera.targetZoom - this.camera.zoom) * lerp;
     this._clampCamera();
+    this.sound.updateListener(this.camera.x, this.camera.y, this.camera.zoom);
     this.uiRefs.zoomReadout.textContent = `${Math.round(this.camera.zoom * 100)}%`;
 
     // 2. Advance simulation (~2.2 in-game mins/sec so evening visibly deepens into candlelit night!)
