@@ -39,6 +39,11 @@ function copyStaticAssetsPlugin() {
       for (const dir of STATIC_ASSET_DIRS) {
         copyFilteredDir(path.join(root, dir), path.join(outDir, dir));
       }
+      // Copy Forge workbench weapon/shield sprites (stored under warrior_free/bodyonly/items/)
+      copyFilteredDir(
+        path.join(root, "character", "warrior_free", "bodyonly", "items"),
+        path.join(outDir, "character", "warrior_free", "bodyonly", "items"),
+      );
     },
   };
 }
@@ -108,5 +113,11 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      input: {
+        main: path.resolve(process.cwd(), "index.html"),
+        sandbox: path.resolve(process.cwd(), "sandbox.html"),
+      },
+    },
   },
 });
