@@ -2,6 +2,7 @@
 
 import { AssetStore } from "./assets.js";
 import { createTownMap, LANDMARKS, WAYPOINTS, TILE_SIZE, WORLD_W, WORLD_H } from "./mapData.js";
+import { updateAutoDoors } from "./roomBuilder.js";
 import { createCharacters, resolveCharacterSeparation } from "./characters.js";
 import { TavernEventDirector, CLUE_DEFS } from "./tavernEvent.js";
 import { TownRenderer } from "./renderer.js";
@@ -140,7 +141,7 @@ class OakhavenGame {
     this.director = new TavernEventDirector(this.map, this.chars, this.sound, (ev) =>
       this._handleDirectorEvent(ev)
     );
-    this.director.scriptedActsEnabled = false;
+    this.director.scriptedActsEnabled = true;
 
     // Attach extracted deterministic Mind Engine + Mind Inspector / AI Settings UI
     this.mindBridge = new MindBridge({
@@ -1227,6 +1228,7 @@ class OakhavenGame {
         ch.update(simDt, this.map, this.assets, this.chars);
       }
       resolveCharacterSeparation(this.chars, this.map, simDt);
+      updateAutoDoors(this.map, this.chars);
       this.renderer.updateAmbient(simDt);
     }
 

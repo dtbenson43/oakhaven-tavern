@@ -63,7 +63,7 @@
         </div>
         <button id="soundToggleBtn" class="ctrl-btn icon-only" title="Toggle cozy soundscape (M)">🔇</button>
         <button id="aiSetupBtn" class="ctrl-btn ai-btn" title="Configure AI Minds, LLM Provider & Mode">
-          <span id="aiModeDot" class="ai-dot mock"></span><span id="aiBtnText"> Minds</span>
+          <span id="aiModeDot" class="ai-dot brawl"></span><span id="aiBtnText"> Brawl</span>
         </button>
         <button id="buildModeBtn" class="ctrl-btn build-btn" title="Open Tile & Prop Map Editor (B)">
           <span>🛠</span><span class="btn-label"> Edit Map</span>
@@ -202,7 +202,7 @@
       </div>
 
       <!-- Living Minds Live Feed & World Event Injector -->
-      <div id="chronicleMindSection" class="chronicle-mode-group">
+      <div id="chronicleMindSection" class="chronicle-mode-group hidden">
         <div class="cue-injector-row">
           <input id="cueInput" class="mind-input" type="text" placeholder="Drop a world event in the Tavern…" />
           <button id="emitCueBtn" class="mini-btn accent-btn">Emit</button>
@@ -217,7 +217,7 @@
       </div>
 
       <!-- Scripted Tavern Brawl Show Section (shown in Brawl mode) -->
-      <div id="chronicleBrawlSection" class="chronicle-mode-group hidden">
+      <div id="chronicleBrawlSection" class="chronicle-mode-group">
         <div class="chronicle-act-box">
           <div class="act-box-top">
             <span class="act-badge" id="drawerActBadge">Act I · The Boast &amp; The Bet</span>
@@ -255,8 +255,8 @@
         <div class="ai-field">
           <label class="ai-label">Simulation Mode</label>
           <div class="ai-segmented">
-            <button id="simModeMindsBtn" class="ai-seg-btn active">Living Minds (Spots + Beliefs)</button>
-            <button id="simModeBrawlBtn" class="ai-seg-btn">Tavern Brawl Show</button>
+            <button id="simModeMindsBtn" class="ai-seg-btn">Living Minds (Spots + Beliefs)</button>
+            <button id="simModeBrawlBtn" class="ai-seg-btn active">Tavern Brawl Show</button>
           </div>
         </div>
 

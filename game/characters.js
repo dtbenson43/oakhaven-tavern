@@ -1,6 +1,12 @@
 // Oakhaven Inhabitants — Sims-Style Character State, Needs, Speech/Thought Bubbles & Autonomous AI
 
 import { TILE_SIZE, WAYPOINTS, findTilePath } from "./mapData.js";
+import {
+  DEFAULT_CHAR_FOOT_RADIUS,
+  isPointClear,
+  resolveEntityCollisions,
+  snapToClearPoint,
+} from "./collision.js";
 
 const CHAT_SNIPPETS = {
   maren: [
@@ -535,12 +541,19 @@ export class Character {
   moveToWaypoint(map, wpKey, speedMul = 1, activityText = null, onArrive = null) {
     const wp = typeof wpKey === "string" ? WAYPOINTS[wpKey] : wpKey;
     if (!wp) return;
-    const path = findTilePath(map, this.x / TILE_SIZE, this.y / TILE_SIZE, wp.col, wp.row);
-    // Append exact fractional destination at end
+    let destCol = wp.col;
+    let destRow = wp.row;
+    if (!map.disablePropCollisions && !this.isFlying) {
+      const snapped = snapToClearPoint(map, wp.col * TILE_SIZE, wp.row * TILE_SIZE, DEFAULT_CHAR_FOOT_RADIUS);
+      destCol = snapped.x / TILE_SIZE;
+      destRow = snapped.y / TILE_SIZE;
+    }
+    const path = findTilePath(map, this.x / TILE_SIZE, this.y / TILE_SIZE, destCol, destRow);
+    // Append exact clear fractional destination at end
     if (path.length > 0) {
-      path[path.length - 1] = { col: wp.col, row: wp.row };
-    } else {
-      path.push({ col: wp.col, row: wp.row });
+      path[path.length - 1] = { col: destCol, row: destRow };
+    } else if (map.disablePropCollisions || isPointClear(map, destCol * TILE_SIZE, destRow * TILE_SIZE, DEFAULT_CHAR_FOOT_RADIUS)) {
+      path.push({ col: destCol, row: destRow });
     }
     this.path = path;
     this.targetSpeedMul = speedMul;
@@ -588,7 +601,7 @@ export class Character {
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.dazedTimer > 0) this.dazedTimer = Math.max(0, this.dazedTimer - dt);
 
-    // Smooth knockback recoil clamped inside walkable area
+    // Smooth knockback recoil clamped inside walkable area & outside solid prop colliders
     if (Math.hypot(this.knockVx, this.knockVy) > 4) {
       const nx = this.x + this.knockVx * dt;
       const ny = this.y + this.knockVy * dt;
@@ -597,6 +610,7 @@ export class Character {
       if (nr >= 0 && nr < map.rows && nc >= 0 && nc < map.cols && map.walkable[nr][nc]) {
         this.x = nx;
         this.y = ny;
+        if (!map.disablePropCollisions) resolveEntityCollisions(this, map);
       }
       const damp = Math.exp(-9 * dt);
       this.knockVx *= damp;
@@ -684,6 +698,7 @@ export class Character {
       if (dist <= step || dist < 2.0) {
         this.x = tx;
         this.y = ty;
+        if (!map.disablePropCollisions) resolveEntityCollisions(this, map);
         this.path.shift();
         if (this.path.length === 0) {
           this.targetSpeedMul = 1;
@@ -701,6 +716,7 @@ export class Character {
         const vy = (dy / dist) * moveSpeed;
         this.x += vx * dt;
         this.y += vy * dt;
+        if (!map.disablePropCollisions) resolveEntityCollisions(this, map);
         this._updateWalkFacing(vx, vy, dt);
       }
       return;
@@ -769,7 +785,10 @@ export class Character {
             const nr = baseWp.row + or;
             const tc = Math.floor(nc);
             const tr = Math.floor(nr);
-            if (tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && map.walkable[tr][tc]) {
+            const clear = map.disablePropCollisions
+              ? (tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && map.walkable[tr][tc])
+              : isPointClear(map, nc * TILE_SIZE, nr * TILE_SIZE, DEFAULT_CHAR_FOOT_RADIUS);
+            if (clear) {
               const nx = nc * TILE_SIZE;
               const ny = nr * TILE_SIZE;
               if (!allChars.some((o) => o !== this && o.visible && Math.hypot(o.x - nx, o.y - ny) < 32)) {
@@ -828,9 +847,17 @@ export function createCharacters() {
 
 function tryNudgeWalkable(ch, dx, dy, map) {
   const tryPos = (nx, ny) => {
-    const tc = Math.floor(nx / TILE_SIZE);
-    const tr = Math.floor(ny / TILE_SIZE);
-    if (tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && map.walkable[tr][tc]) {
+    if (map.disablePropCollisions) {
+      const tc = Math.floor(nx / TILE_SIZE);
+      const tr = Math.floor(ny / TILE_SIZE);
+      if (tc >= 0 && tc < map.cols && tr >= 0 && tr < map.rows && map.walkable[tr][tc]) {
+        ch.x = nx;
+        ch.y = ny;
+        return true;
+      }
+      return false;
+    }
+    if (isPointClear(map, nx, ny, 12)) {
       ch.x = nx;
       ch.y = ny;
       return true;
@@ -842,7 +869,7 @@ function tryNudgeWalkable(ch, dx, dy, map) {
   if (Math.abs(dy) > 0.01) tryPos(ch.x, ch.y + dy);
 }
 
-// Soft personal-space separation so sprites can kiss slightly at the edges without ever stacking completely over each other!
+// Soft personal-space separation + guaranteed prop/wall collision clamp so sprites never clip under tables!
 export function resolveCharacterSeparation(chars, map, dt) {
   if (dt <= 0) return;
   const maxStep = Math.min(18, 155 * dt);
@@ -882,6 +909,14 @@ export function resolveCharacterSeparation(chars, map, dt) {
 
         tryNudgeWalkable(a, -nx * push * weightA, -ny * push * weightA, map);
         tryNudgeWalkable(b, nx * push * weightB, ny * push * weightB, map);
+      }
+    }
+  }
+
+  if (!map.disablePropCollisions) {
+    for (const ch of chars) {
+      if (ch.visible && ch.bodyRadius > 0) {
+        resolveEntityCollisions(ch, map);
       }
     }
   }

@@ -110,7 +110,7 @@ export class MindBridge {
   world;
   meta: OakhavenWorldMeta;
   engine: SimulationEngine;
-  simMode: "minds" | "brawl" = "minds";
+  simMode: "minds" | "brawl" = "brawl";
   settings: LiveProviderSettings;
   stats: MindBridgeStats = {
     totalCalls: 0,

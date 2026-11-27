@@ -1,8 +1,31 @@
-// Oakhaven Canvas 2D Renderer — Pre-baked Terrain, Y-Sorted Pixel Sprites, Plumbob, Lighting & Ambient Particles
+// Oakhaven Canvas 2D Renderer — Pre-baked Terrain, Y-Sorted Pixel Sprites, Plumbob, Lighting, Ambient Particles & Debug Overlays
 
-import { TILE_SIZE, WORLD_W, WORLD_H, ZONES } from "./mapData.js";
+import { TILE_SIZE, ZONES } from "./mapData.js";
+import {
+  SUB_TILE,
+  DEFAULT_CHAR_FOOT_RADIUS,
+  getPropCollider,
+  getPropSortY,
+  isPointClear,
+  auditCharacterPropOverlaps,
+} from "./collision.js";
 
 const CHAR_PIXEL_SCALE = 2.05; // 64px sprite (~24px tall hero) -> ~49px tall on 64px tile!
+
+// Architectural wall tile classifiers for automatic 2.5D Y-sorted wall occlusion!
+// Elevated walls sort at their true ground base (frieze = r+1, upper brick = r+2, cutaway cap = r+3),
+// so rocks, trees, and NPCs behind a wall automatically tuck behind it while props in front draw over it.
+const UPPER_BRICK_RE = /^(c_tile_(5|6|7|8|21)|d_tile_(5|6|7|8))$/;
+const LOWER_FRIEZE_RE = /^(c_tile_(9|10|11|12|22)|d_tile_(9|10|11|12))$/;
+const WALL_CAP_RE = /^(c_tile_(1|2|3|4|37|39|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|70|71|72|73|74|75|76|77|78|79|80|81)|d_tile_(1|2|3|4|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63|64|65|66|67|68|69|72|73|74|75|76|77|78|79))$/;
+
+function getWallTileSortY(key, r) {
+  if (!key) return null;
+  if (LOWER_FRIEZE_RE.test(key)) return (r + 1) * TILE_SIZE;
+  if (UPPER_BRICK_RE.test(key)) return (r + 2) * TILE_SIZE;
+  if (WALL_CAP_RE.test(key)) return (r + 3) * TILE_SIZE;
+  return null;
+}
 
 export class TownRenderer {
   constructor(canvas, map, assets) {
@@ -12,21 +35,40 @@ export class TownRenderer {
     this.assets = assets;
     this.clock = 0;
 
-    // Offscreen pre-baked static map canvas (ground + overlay + static wall decor)
+    this.worldW = map.cols * TILE_SIZE;
+    this.worldH = map.rows * TILE_SIZE;
+    this.wallTiles = []; // Precomputed elevated wall tiles sorted dynamically against props & NPCs!
+
+    // Offscreen pre-baked static map canvas (flat ground + carpets/bridges/fences + floor decals)
     this.staticCanvas = document.createElement("canvas");
-    this.staticCanvas.width = WORLD_W;
-    this.staticCanvas.height = WORLD_H;
+    this.staticCanvas.width = this.worldW;
+    this.staticCanvas.height = this.worldH;
     this.staticCtx = this.staticCanvas.getContext("2d");
     this.rebakeStaticMap();
 
     // Quarter-res offscreen lightmap canvas for smooth night darkness with warm carved light pools!
     this.lightScale = 0.25;
     this.lightCanvas = document.createElement("canvas");
-    this.lightCanvas.width = Math.ceil(WORLD_W * this.lightScale);
-    this.lightCanvas.height = Math.ceil(WORLD_H * this.lightScale);
+    this.lightCanvas.width = Math.ceil(this.worldW * this.lightScale);
+    this.lightCanvas.height = Math.ceil(this.worldH * this.lightScale);
     this.lightCtx = this.lightCanvas.getContext("2d");
 
     // Ambient environmental particles (fireflies, golden ginkgo leaves, campfire sparks, cellar bubbles)
+    this.particles = [];
+    this._seedAmbientParticles();
+  }
+
+  setMap(map) {
+    this.map = map;
+    this.worldW = map.cols * TILE_SIZE;
+    this.worldH = map.rows * TILE_SIZE;
+    if (this.staticCanvas.width !== this.worldW || this.staticCanvas.height !== this.worldH) {
+      this.staticCanvas.width = this.worldW;
+      this.staticCanvas.height = this.worldH;
+      this.lightCanvas.width = Math.ceil(this.worldW * this.lightScale);
+      this.lightCanvas.height = Math.ceil(this.worldH * this.lightScale);
+    }
+    this.rebakeStaticMap();
     this.particles = [];
     this._seedAmbientParticles();
   }
@@ -37,12 +79,19 @@ export class TownRenderer {
 
   _bakeStaticMap() {
     const ctx = this.staticCtx;
-    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+    ctx.clearRect(0, 0, this.worldW, this.worldH);
+    this.wallTiles = [];
 
-    // 1. Base ground tiles
+    // 1. Flat ground terrain tiles (elevated cutaway walls & brick facades are collected for 2.5D Y-sorting!)
     for (let r = 0; r < this.map.rows; r++) {
       for (let c = 0; c < this.map.cols; c++) {
-        const img = this.assets.get(this.map.ground[r][c]);
+        const key = this.map.ground[r][c];
+        const wallSortY = getWallTileSortY(key, r);
+        if (wallSortY !== null) {
+          this.wallTiles.push({ c, r, key, sortY: wallSortY });
+          continue;
+        }
+        const img = this.assets.get(key);
         if (img) {
           ctx.drawImage(img, c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         }
@@ -64,7 +113,8 @@ export class TownRenderer {
     // 3. Subtle outer drop shadows around buildings so cutaway walls pop off the meadow!
     ctx.save();
     ctx.fillStyle = "rgba(10, 8, 6, 0.24)";
-    for (const z of [ZONES.tavern, ZONES.forge, ZONES.study]) {
+    const shadowZones = this.map.buildingZones || (this.map.isSandbox ? [] : [ZONES.tavern, ZONES.forge, ZONES.study]);
+    for (const z of shadowZones) {
       const bx = z.x1 * TILE_SIZE;
       const by = z.y1 * TILE_SIZE;
       const bw = (z.x2 - z.x1 + 1) * TILE_SIZE;
@@ -74,28 +124,38 @@ export class TownRenderer {
     }
     ctx.restore();
 
-    // 4. Static wall-mounted decor (windows, banners/flags)
-    for (const prop of this.map.props) {
-      if (prop.layer === "wall" && !prop.animKeys) {
-        const img = this.assets.get(prop.key);
-        if (img) {
-          ctx.drawImage(img, prop.x - prop.w / 2, prop.y - prop.h, prop.w, prop.h);
-        }
-      }
-    }
-
-    // 5. Static floor decals (flowers, stones, stools, cellar ladder, rune pad)
+    // 4. Static floor decals (flowers, rocks, stools, keys, rune pad) baked UNDER elevated cutaway walls!
     for (const prop of this.map.props) {
       if (prop.layer === "floor") {
         const img = this.assets.get(prop.key);
         if (img) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = !prop.pixel;
           ctx.drawImage(img, prop.x - prop.w / 2, prop.y - prop.h / 2, prop.w, prop.h);
+          ctx.restore();
         }
       }
     }
   }
 
   _seedAmbientParticles() {
+    if (this.map.isSandbox) {
+      // Optional cellar grate bubbles if sandbox defines gratePos
+      const gp = this.map.gratePos;
+      if (gp) {
+        for (let i = 0; i < 8; i++) {
+          this.particles.push({
+            kind: "bubble",
+            originX: gp.col * TILE_SIZE,
+            originY: gp.row * TILE_SIZE,
+            life: Math.random(),
+            speed: 0.35 + Math.random() * 0.35,
+            offsetX: (Math.random() - 0.5) * 32,
+          });
+        }
+      }
+      return;
+    }
     // Fireflies near river & meadow
     for (let i = 0; i < 28; i++) {
       this.particles.push({
@@ -119,13 +179,13 @@ export class TownRenderer {
         life: Math.random(),
       });
     }
-    // Embers from campfire (18, 17.4) & forge (9.45, 7.55)
+    // Embers from campfire (18, 17.9) & forge (9.45, 7.55)
     for (let i = 0; i < 18; i++) {
       const isForge = i < 7;
       this.particles.push({
         kind: "ember",
         originX: (isForge ? 9.45 : 18.0) * TILE_SIZE,
-        originY: (isForge ? 7.55 : 17.1) * TILE_SIZE,
+        originY: (isForge ? 7.55 : 17.9) * TILE_SIZE,
         x: 0,
         y: 0,
         life: Math.random(),
@@ -133,12 +193,13 @@ export class TownRenderer {
         drift: (Math.random() - 0.5) * 18,
       });
     }
-    // Mysterious emerald bubbles rising from the tavern cellar grate (22.5, 6.5)!
+    // Mysterious emerald bubbles rising from the tavern cellar grate!
+    const gp = this.map.gratePos || { col: 22.5, row: 5.5 };
     for (let i = 0; i < 9; i++) {
       this.particles.push({
         kind: "bubble",
-        originX: 22.5 * TILE_SIZE,
-        originY: 6.55 * TILE_SIZE,
+        originX: gp.col * TILE_SIZE,
+        originY: (gp.row + 0.05) * TILE_SIZE,
         life: Math.random(),
         speed: 0.35 + Math.random() * 0.35,
         offsetX: (Math.random() - 0.5) * 34,
@@ -193,42 +254,69 @@ export class TownRenderer {
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
 
-    // 1. Pre-baked terrain & cutaway architecture
+    // 1. Pre-baked flat terrain, carpets, fences & floor decals
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.staticCanvas, 0, 0);
 
-    // 2. Subtle animated river shimmer ripples (cols 2..4)
-    this._drawRiverShimmer(ctx);
+    // 2. Subtle animated river shimmer ripples (cols 2..4, village only)
+    if (!this.map.isSandbox) this._drawRiverShimmer(ctx);
 
-    // 3. Animated wall torches
+    // 3. Mysterious emerald cellar bubbles over the iron grate
+    if (!this.map.isSandbox || this.map.gratePos) {
+      this._drawCellarBubbles(ctx, state.director?.actIndex ?? 0);
+    }
+
+    // 4. Explicit `zLayer: "behindWall"` props (always tucked behind all elevated walls)
     for (const prop of this.map.props) {
-      if (prop.layer === "wall" && prop.animKeys) {
-        const frameIdx = Math.floor(this.clock * (prop.animFps || 8)) % prop.animKeys.length;
-        const img = this.assets.get(prop.animKeys[frameIdx]);
-        if (img) {
-          ctx.drawImage(img, prop.x - prop.w / 2, prop.y - prop.h, prop.w, prop.h);
-        }
+      if (prop.zLayer === "behindWall") {
+        this._drawProp(ctx, prop, state.hoveredProp === prop, state.selectedProp === prop);
       }
     }
 
-    // 4. Mysterious emerald cellar bubbles over the iron grate
-    this._drawCellarBubbles(ctx, state.director.actIndex);
-
-    // 5. Build Y-Sorted Draw Queue (Props + Characters + VFX)
+    // 5. Unified 2.5D Y-Sorted Draw Queue (Elevated Walls + Wall Decor + Props + Characters + VFX)
+    // Secondary `zIndex` breaks ties cleanly: wallTiles (-2) < props/chars (0) < wall-mounted decor (+2)
     const drawList = [];
 
-    for (const prop of this.map.props) {
-      if (prop.layer !== "prop") continue;
+    for (const wt of this.wallTiles) {
+      const img = this.assets.get(wt.key);
+      if (!img) continue;
       drawList.push({
-        sortY: prop.y + (prop.sortOffset || 0),
-        draw: () => this._drawProp(ctx, prop, state.hoveredProp === prop, state.selectedProp === prop),
+        sortY: wt.sortY,
+        zIndex: -2,
+        draw: () => {
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(img, wt.c * TILE_SIZE, wt.r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        },
       });
+    }
+
+    for (const prop of this.map.props) {
+      if (prop.layer === "floor" || prop.zLayer === "behindWall" || prop.zLayer === "aboveWall") continue;
+      if (prop.layer === "wall") {
+        // Wall-mounted decor sorts immediately ON TOP OF its own wall face (+1px),
+        // while remaining properly BEHIND foreground courtyard props & NPCs!
+        const wallBaseY = (Math.floor(prop.y / TILE_SIZE) + 1) * TILE_SIZE + 1;
+        drawList.push({
+          sortY: wallBaseY + (prop.sortOffset || 0),
+          zIndex: (prop.zIndex || 0) + 2,
+          draw: () => this._drawProp(ctx, prop, state.hoveredProp === prop, state.selectedProp === prop),
+        });
+        continue;
+      }
+      if (prop.layer === "prop") {
+        drawList.push({
+          sortY: getPropSortY(prop),
+          zIndex: prop.zIndex || 0,
+          draw: () => this._drawProp(ctx, prop, state.hoveredProp === prop, state.selectedProp === prop),
+        });
+      }
     }
 
     for (const ch of state.chars) {
       if (!ch.visible) continue;
       drawList.push({
         sortY: ch.y + 4,
+        zIndex: 0,
         draw: () =>
           this._drawCharacter(
             ctx,
@@ -239,25 +327,34 @@ export class TownRenderer {
       });
     }
 
-    for (const fx of state.director.vfxList) {
+    for (const fx of state.director?.vfxList || []) {
       drawList.push({
         sortY: fx.y + 18,
+        zIndex: 1,
         draw: () => this._drawVfx(ctx, fx),
       });
     }
 
-    for (const proj of state.director.projectiles) {
+    for (const proj of state.director?.projectiles || []) {
       drawList.push({
         sortY: proj.y + 30,
+        zIndex: 1,
         draw: () => this._drawProjectile(ctx, proj),
       });
     }
 
-    drawList.sort((a, b) => a.sortY - b.sortY);
+    drawList.sort((a, b) => a.sortY - b.sortY || (a.zIndex || 0) - (b.zIndex || 0));
     for (const item of drawList) item.draw();
 
+    // 5b. Explicit `zLayer: "aboveWall"` props (always rendered above walls & characters)
+    for (const prop of this.map.props) {
+      if (prop.zLayer === "aboveWall") {
+        this._drawProp(ctx, prop, state.hoveredProp === prop, state.selectedProp === prop);
+      }
+    }
+
     // 6. Combat & Ambient particles (sparks, shockwaves, smoke, ale splashes, confetti, leaves, fireflies)
-    this._drawCombatParticles(ctx, state.director.particles);
+    if (state.director?.particles) this._drawCombatParticles(ctx, state.director.particles);
     this._drawAmbientParticles(ctx, state.lighting?.nightness ?? 0.35);
 
     // 7. Dynamic Evening-to-Midnight Darkness Lightmap & Warm Flickering Torch/Spell Halos!
@@ -269,6 +366,153 @@ export class TownRenderer {
     // 9. Build Mode Grid, Walkability Overlay & Tile/Prop Placement Ghost!
     if (state.editor && state.editor.active) {
       this._drawEditorOverlay(ctx, state.editor);
+    }
+
+    // 10. Sandbox / Developer Debug Overlays (colliders, Y-sort lines, half-tile navgrid, NPC paths & clip alerts)
+    if (state.debug) {
+      this._drawDebugOverlay(ctx, state);
+    }
+
+    ctx.restore();
+  }
+
+  _drawDebugOverlay(ctx, state) {
+    const dbg = state.debug;
+    ctx.save();
+
+    // 1. Half-tile (32px) prop-aware walkability grid
+    if (dbg.walkable) {
+      const useLegacy = Boolean(this.map.disablePropCollisions);
+      const step = useLegacy ? TILE_SIZE : SUB_TILE;
+      const cols = Math.floor(this.worldW / step);
+      const rows = Math.floor(this.worldH / step);
+      for (let sr = 0; sr < rows; sr++) {
+        for (let sc = 0; sc < cols; sc++) {
+          const cx = (sc + 0.5) * step;
+          const cy = (sr + 0.5) * step;
+          const ok = useLegacy
+            ? Boolean(this.map.walkable[sr]?.[sc])
+            : isPointClear(this.map, cx, cy, 11.5);
+          ctx.fillStyle = ok ? "rgba(75, 215, 138, 0.13)" : "rgba(235, 78, 78, 0.28)";
+          ctx.fillRect(sc * step + 1, sr * step + 1, step - 2, step - 2);
+        }
+      }
+    }
+
+    // 2. Crisp 64px tile grid + coordinate labels
+    if (dbg.grid) {
+      ctx.strokeStyle = "rgba(255, 240, 200, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let c = 0; c <= this.map.cols; c++) {
+        ctx.moveTo(c * TILE_SIZE, 0);
+        ctx.lineTo(c * TILE_SIZE, this.worldH);
+      }
+      for (let r = 0; r <= this.map.rows; r++) {
+        ctx.moveTo(0, r * TILE_SIZE);
+        ctx.lineTo(this.worldW, r * TILE_SIZE);
+      }
+      ctx.stroke();
+
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.fillStyle = "rgba(255, 244, 210, 0.55)";
+      for (let r = 0; r < this.map.rows; r++) {
+        for (let c = 0; c < this.map.cols; c++) {
+          ctx.fillText(`${c},${r}`, c * TILE_SIZE + 4, r * TILE_SIZE + 12);
+        }
+      }
+    }
+
+    // 3. Prop pixel colliders (amber AABBs) & Y-sort baselines (cyan lines)
+    if (dbg.colliders || dbg.sortLines) {
+      for (const prop of this.map.props) {
+        if (dbg.colliders) {
+          const box = getPropCollider(prop);
+          if (box) {
+            ctx.fillStyle = "rgba(255, 178, 46, 0.22)";
+            ctx.strokeStyle = "rgba(255, 198, 72, 0.92)";
+            ctx.lineWidth = 1.6;
+            ctx.fillRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
+            ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
+          }
+        }
+        if (dbg.sortLines && prop.layer === "prop") {
+          const sy = getPropSortY(prop);
+          ctx.strokeStyle = prop.sortOffset ? "rgba(110, 232, 255, 0.72)" : "rgba(76, 208, 255, 0.85)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(prop.x - prop.w * 0.45, sy);
+          ctx.lineTo(prop.x + prop.w * 0.45, sy);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 4. Waypoints / Seat slots
+    if (dbg.waypoints && state.waypoints) {
+      for (const [name, wp] of Object.entries(state.waypoints)) {
+        const wx = wp.col * TILE_SIZE;
+        const wy = wp.row * TILE_SIZE;
+        ctx.fillStyle = "rgba(122, 216, 255, 0.88)";
+        ctx.beginPath();
+        ctx.arc(wx, wy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "600 9px ui-monospace, monospace";
+        ctx.fillStyle = "rgba(210, 244, 255, 0.9)";
+        ctx.fillText(name, wx + 6, wy + 3);
+      }
+    }
+
+    // 5. Character foot circles, personal-space rings, live A* paths & live overlap violation alerts!
+    if (dbg.chars) {
+      const violations = auditCharacterPropOverlaps(state.chars || [], this.map, 2.0);
+      const violatingIds = new Set(violations.map((v) => v.charId));
+
+      for (const ch of state.chars || []) {
+        if (!ch.visible) continue;
+        // Live A* path
+        if (ch.path && ch.path.length > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 224, 118, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(ch.x, ch.y);
+          for (const pt of ch.path) {
+            ctx.lineTo(pt.col * TILE_SIZE, pt.row * TILE_SIZE);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Personal-space radius
+        if (ch.bodyRadius > 0) {
+          ctx.strokeStyle = "rgba(96, 178, 255, 0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(ch.x, ch.y, ch.bodyRadius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Foot collision circle
+        const footR = Math.min(DEFAULT_CHAR_FOOT_RADIUS, Math.max(9, (ch.bodyRadius || 16) * 0.78));
+        const isBad = violatingIds.has(ch.id);
+        ctx.fillStyle = isBad ? "rgba(255, 42, 146, 0.42)" : "rgba(98, 245, 138, 0.26)";
+        ctx.strokeStyle = isBad ? "#ff2a92" : "#62f58a";
+        ctx.lineWidth = isBad ? 2.6 : 1.5;
+        ctx.beginPath();
+        ctx.arc(ch.x, ch.y, footR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Foot Y-sort baseline tick
+        ctx.strokeStyle = "#62f58a";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ch.x - 16, ch.y + 4);
+        ctx.lineTo(ch.x + 16, ch.y + 4);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -295,11 +539,11 @@ export class TownRenderer {
       ctx.beginPath();
       for (let c = 0; c <= this.map.cols; c++) {
         ctx.moveTo(c * TILE_SIZE, 0);
-        ctx.lineTo(c * TILE_SIZE, WORLD_H);
+        ctx.lineTo(c * TILE_SIZE, this.worldH);
       }
       for (let r = 0; r <= this.map.rows; r++) {
         ctx.moveTo(0, r * TILE_SIZE);
-        ctx.lineTo(WORLD_W, r * TILE_SIZE);
+        ctx.lineTo(this.worldW, r * TILE_SIZE);
       }
       ctx.stroke();
     }
@@ -394,7 +638,7 @@ export class TownRenderer {
     ctx.lineWidth = 2;
     for (let i = 0; i < 20; i++) {
       const rx = (2.6 + (i % 3) * 0.52) * TILE_SIZE;
-      const ry = ((i * 92 + this.clock * 22) % (WORLD_H - 40)) + 20;
+      const ry = ((i * 92 + this.clock * 22) % (this.worldH - 40)) + 20;
       if (ry > 13.7 * TILE_SIZE && ry < 16.5 * TILE_SIZE) continue; // under bridge
       ctx.beginPath();
       ctx.moveTo(rx - 7, ry);
@@ -408,8 +652,9 @@ export class TownRenderer {
     const intensity = actIndex === 1 || actIndex === 2 ? 1.0 : 0.55;
     ctx.save();
     // Soft green glow inside the cellar grate
-    const gx = 22.5 * TILE_SIZE;
-    const gy = 6.5 * TILE_SIZE;
+    const gp = this.map.gratePos || { col: 22.5, row: 6.5 };
+    const gx = gp.col * TILE_SIZE;
+    const gy = gp.row * TILE_SIZE;
     const pulse = 0.22 + Math.sin(this.clock * 3.2) * 0.1;
     const grad = ctx.createRadialGradient(gx, gy, 4, gx, gy, 46);
     grad.addColorStop(0, `rgba(92, 240, 154, ${pulse * intensity})`);
@@ -763,13 +1008,14 @@ export class TownRenderer {
       lights.push({ x: prop.x, y: gy, r, color: g.color, intensity: g.intensity * flicker, punch: 0.85 });
     }
     // Gentle warm interior tavern ambiance so the main hall stays inviting even at deep midnight
-    lights.push({ x: 17.8 * TILE_SIZE, y: 8.0 * TILE_SIZE, r: 340, color: "255, 194, 118", intensity: 0.22 * flicker, punch: 0.65 });
+    const amb = this.map.ambientCenter || { x: 18.0 * TILE_SIZE, y: 8.0 * TILE_SIZE, r: 340 };
+    lights.push({ x: amb.x, y: amb.y, r: amb.r, color: "255, 194, 118", intensity: 0.22 * flicker, punch: 0.65 });
 
-    for (const fx of state.director.vfxList) {
+    for (const fx of state.director?.vfxList || []) {
       if (!fx.glow) continue;
       lights.push({ x: fx.x, y: fx.y, r: fx.glow.radius, color: fx.glow.color, intensity: fx.glow.intensity, punch: 0.95 });
     }
-    for (const p of state.director.projectiles) {
+    for (const p of state.director?.projectiles || []) {
       const col = p.kind === "fireball" ? "255, 138, 42" : p.kind === "magic" ? "110, 210, 255" : p.kind === "sonic" ? "196, 128, 255" : null;
       if (!col) continue;
       const r = p.kind === "fireball" ? 140 : 90;
@@ -808,7 +1054,7 @@ export class TownRenderer {
 
       ctx.save();
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.lightCanvas, 0, 0, WORLD_W, WORLD_H);
+      ctx.drawImage(this.lightCanvas, 0, 0, this.worldW, this.worldH);
       ctx.restore();
     }
 
@@ -862,7 +1108,7 @@ export class TownRenderer {
     ctx.save();
     ctx.font = "700 13px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.textAlign = "center";
-    for (const ft of state.director.floatingTexts) {
+    for (const ft of state.director?.floatingTexts || []) {
       const alpha = Math.max(0, 1 - ft.life / ft.maxLife);
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 4;

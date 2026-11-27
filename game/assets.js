@@ -47,41 +47,34 @@ export class AssetStore {
     const list = [];
     const add = (key, path) => list.push([key, path]);
 
-    // Meadow tiles used by auto-tiler, river & map editor
-    const meadowTiles = [
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22,
-      23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39,
-      40, 41, 43, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
-      58, 59, 64, 65, 66, 67, 72,
-    ];
-    for (const n of meadowTiles) {
+    // Meadow tiles (ALL 84 tiles loaded + 4 custom composited 3-way grass/dirt/water bank corner tiles!)
+    for (let n = 1; n <= 84; n++) {
       add(`m_tile_${n}`, `./meadow/png/tiles/Tile (${n}).png`);
     }
+    for (const [k, f] of [
+      ["m_tile_bank_nw", "BankCorner_NW.png"],
+      ["m_tile_bank_ne", "BankCorner_NE.png"],
+      ["m_tile_bank_sw", "BankCorner_SW.png"],
+      ["m_tile_bank_se", "BankCorner_SE.png"],
+    ]) {
+      add(k, `./meadow/png/tiles/${f}`);
+    }
 
-    // Castle tiles for Tavern & Arcane Study cutaway interiors
-    const castleTiles = [
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-      37, 39, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 58, 59, 66, 67, 70, 71, 73, 74, 75, 76, 77,
-      82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96,
-    ];
-    for (const n of castleTiles) {
+    // Castle tiles (ALL 96 tiles loaded so rooms can use alcoves, T-junctions, shadow bricks, water cisterns, steps & rugs!)
+    for (let n = 1; n <= 96; n++) {
       add(`c_tile_${n}`, `./castle/png/tiles/Tile (${n}).png`);
     }
 
-    // Dungeon tiles for Blacksmith Forge cutaway
-    const dungeonTiles = [
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
-      47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 66, 67, 68, 69, 72, 73, 74, 75,
-    ];
-    for (const n of dungeonTiles) {
+    // Dungeon tiles (ALL 83 tiles loaded for dark stone cutaways, pillars, alcoves & grates!)
+    for (let n = 1; n <= 83; n++) {
       add(`d_tile_${n}`, `./dungeon/png/tiles/Tile (${n}).png`);
     }
 
-    // Graveyard fences & tiles
+    // Graveyard fences & ALL 84 tiles (1:1 auto-tile ID parity with Meadow resolveDirtTile!)
     for (let n = 1; n <= 8; n++) {
       add(`g_fence_${n}`, `./graveyard/png/128/Tile/Fence (${n}).png`);
     }
-    for (const n of [5, 54, 3, 72]) {
+    for (let n = 1; n <= 84; n++) {
       add(`g_tile_${n}`, `./graveyard/png/128/Tile/Tile (${n}).png`);
     }
 
@@ -144,6 +137,7 @@ export class AssetStore {
       ["c_pot_3", "Pot (3).png"],
       ["c_pillar", "Pillar.png"],
       ["c_key_1", "Key (1).png"],
+      ["c_key_2", "Key (2).png"],
       ["c_window_1", "Window (1).png"],
       ["c_window_2", "Window (2).png"],
       ["c_window_3", "Window (3).png"],
@@ -152,10 +146,14 @@ export class AssetStore {
       ["c_bigdoor_3", "Big Door/3.png"],
       ["c_door_1", "Door/1.png"],
       ["c_door_2", "Door/2.png"],
+      ["c_door_3", "Door/3.png"],
       ["c_chest_closed", "Chest/Closed.png"],
       ["c_chest_full1", "Chest/Full1.png"],
       ["c_chest_full2", "Chest/Full2.png"],
+      ["c_chest_empty1", "Chest/Empty1.png"],
       ["c_chest_empty", "Chest/Empty2.png"],
+      ["c_trap_1", "Trap/1.png"],
+      ["c_trap_2", "Trap/2.png"],
       ["c_lever_1", "Lever/1.png"],
       ["c_lever_2", "Lever/2.png"],
       ["c_lever_3", "Lever/3.png"],
@@ -172,19 +170,30 @@ export class AssetStore {
       ["c_wtorch_2", "Wall Torch/Torch (2).png"],
       ["c_wtorch_3", "Wall Torch/Torch (3).png"],
       ["c_wtorch_4", "Wall Torch/Torch (4).png"],
+      ["c_wtorch_off", "Wall Torch/TorchNone.png"],
       ["c_torch_1", "Torch/1.png"],
       ["c_torch_2", "Torch/2.png"],
       ["c_torch_3", "Torch/3.png"],
       ["c_torch_4", "Torch/4.png"],
+      ["c_torch_off", "Torch/Off.png"],
     ];
     for (const [k, f] of castleObjs) add(k, `./castle/png/objects/${f}`);
 
-    // Dungeon objects (Cellar stairs, forge torches, banners)
+    // Dungeon objects (Cellar stairs, forge torches, banners, iron-banded barrels, quench pots, windows, bones)
     const dungeonObjs = [
       ["d_ladder_1", "Ladder (1).png"],
       ["d_ladder_2", "Ladder (2).png"],
       ["d_banner_1", "Banner (1).png"],
       ["d_banner_2", "Banner (2).png"],
+      ["d_barrel_1", "Barrel (1).png"],
+      ["d_barrel_2", "Barrel (2).png"],
+      ["d_barrel_3", "Barrel (3).png"],
+      ["d_crate",    "Crate.png"],
+      ["d_pot_1",    "Pot (1).png"],
+      ["d_pot_2",    "Pot (2).png"],
+      ["d_window",   "Window.png"],
+      ["d_skel_1",   "Skeleton1.png"],
+      ["d_skel_2",   "Skeleton2.png"],
       ["d_wtorch_1", "torch2/Torch (1).png"],
       ["d_wtorch_2", "torch2/Torch (2).png"],
       ["d_wtorch_3", "torch2/Torch (3).png"],
@@ -196,22 +205,46 @@ export class AssetStore {
     ];
     for (const [k, f] of dungeonObjs) add(k, `./dungeon/png/objects/${f}`);
 
-    // Graveyard objects
+    // Graveyard objects (ALL 38 128px objects — render at native_px / 2!)
     const graveObjs = [
-      ["g_coffin", "Coffin.png"],
-      ["g_dirt", "Dirt.png"],
+      ["g_barrel_1",  "Barrel (1).png"],
+      ["g_barrel_2",  "Barrel (2).png"],
+      ["g_bush_1",    "Bush (1).png"],
+      ["g_bush_2",    "Bush (2).png"],
+      ["g_coffin",    "Coffin.png"],
+      ["g_crate",     "Crate.png"],
+      ["g_dirt",      "Dirt.png"],
       ["g_pumpkin_1", "Pumpkin (1).png"],
       ["g_pumpkin_2", "Pumpkin (2).png"],
       ["g_scarecrow", "Scarecrow.png"],
-      ["g_sign_5", "Sign (5).png"],
-      ["g_tomb_1", "Tombstone (1).png"],
-      ["g_tomb_2", "Tombstone (2).png"],
-      ["g_tomb_3", "Tombstone (3).png"],
-      ["g_tomb_4", "Tombstone (4).png"],
-      ["g_tomb_5", "Tombstone (5).png"],
-      ["g_tree_5", "Tree (5).png"],
-      ["g_tree_6", "Tree (6).png"],
-      ["g_tree_7", "Tree (7).png"],
+      ["g_skel_1",    "Sekeleton (1).png"],
+      ["g_skel_2",    "Sekeleton (2).png"],
+      ["g_skel_3",    "Sekeleton (3).png"],
+      ["g_skel_4",    "Sekeleton (4).png"],
+      ["g_skel_5",    "Sekeleton (5).png"],
+      ["g_skel_6",    "Sekeleton (6).png"],
+      ["g_sign_1",    "Sign (1).png"],
+      ["g_sign_2",    "Sign (2).png"],
+      ["g_sign_3",    "Sign (3).png"],
+      ["g_sign_4",    "Sign (4).png"],
+      ["g_sign_5",    "Sign (5).png"],
+      ["g_stone_1",   "Stone (1).png"],
+      ["g_stone_2",   "Stone (2).png"],
+      ["g_stone_3",   "Stone (3).png"],
+      ["g_stone_4",   "Stone (4).png"],
+      ["g_tomb_1",    "Tombstone (1).png"],
+      ["g_tomb_2",    "Tombstone (2).png"],
+      ["g_tomb_3",    "Tombstone (3).png"],
+      ["g_tomb_4",    "Tombstone (4).png"],
+      ["g_tomb_5",    "Tombstone (5).png"],
+      ["g_tree_1",    "Tree (1).png"],
+      ["g_tree_2",    "Tree (2).png"],
+      ["g_tree_3",    "Tree (3).png"],
+      ["g_tree_4",    "Tree (4).png"],
+      ["g_tree_5",    "Tree (5).png"],
+      ["g_tree_6",    "Tree (6).png"],
+      ["g_tree_7",    "Tree (7).png"],
+      ["g_tree_8",    "Tree (8).png"],
     ];
     for (const [k, f] of graveObjs) add(k, `./graveyard/png/128/Objects/${f}`);
 

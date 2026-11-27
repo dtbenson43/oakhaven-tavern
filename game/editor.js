@@ -4,7 +4,7 @@ import {
   TILE_SIZE,
   createTownMap,
   resolveDirtTile,
-  resolveWaterTile,
+  resolveWaterTileKey,
   isMeadowDirtKey,
   isMeadowWaterKey,
   recomputeWalkable,
@@ -16,7 +16,7 @@ const STORAGE_KEY = "oakhaven_custom_map_v1";
 
 export const SMART_BRUSHES = [
   { id: "smart_grass",      label: "Meadow Grass",   preview: "m_tile_5",  layer: "ground" },
-  { id: "smart_dirt",       label: "Auto Dirt Road", preview: "m_tile_3",  layer: "ground" },
+  { id: "smart_dirt",       label: "Auto Dirt Road", preview: "m_tile_10", layer: "ground" },
   { id: "smart_water",      label: "Auto River",     preview: "m_tile_59", layer: "ground" },
   { id: "smart_grave",      label: "Graveyard Turf", preview: "g_tile_5",  layer: "ground" },
   { id: "smart_stone",      label: "Tavern Floor",   preview: "c_tile_16", layer: "ground" },
@@ -30,11 +30,17 @@ export const TILE_PALETTES = {
     items: [
       { key: "m_tile_5",  label: "Grass" },
       { key: "m_tile_54", label: "Grass Alt" },
-      { key: "m_tile_3",  label: "Dirt" },
+      { key: "m_tile_10", label: "Dirt" },
       { key: "m_tile_72", label: "Dirt Alt" },
       { key: "m_tile_59", label: "Water" },
       { key: "m_tile_55", label: "Bank W" },
       { key: "m_tile_53", label: "Bank E" },
+      { key: "m_tile_73", label: "Dirt Bank W" },
+      { key: "m_tile_71", label: "Dirt Bank E" },
+      { key: "m_tile_bank_nw", label: "Bank NW" },
+      { key: "m_tile_bank_ne", label: "Bank NE" },
+      { key: "m_tile_bank_sw", label: "Bank SW" },
+      { key: "m_tile_bank_se", label: "Bank SE" },
       { key: "m_tile_57", label: "Bank N" },
       { key: "m_tile_51", label: "Bank S" },
       { key: "m_tile_64", label: "Pond NW" },
@@ -413,7 +419,7 @@ export class MapEditor {
     }
     if (b === "smart_dirt") {
       if (isMeadowDirtKey(this.map.ground[r][c])) return false;
-      this.map.ground[r][c] = "m_tile_3";
+      this.map.ground[r][c] = "m_tile_10";
       return true;
     }
     if (b === "smart_water") {
@@ -463,14 +469,19 @@ export class MapEditor {
 
     const isDirt = (c, r) => this.inBounds(c, r) && isMeadowDirtKey(this.map.ground[r][c]);
     const isWater = (c, r) => this.inBounds(c, r) && isMeadowWaterKey(this.map.ground[r][c]);
+    const isDirtOrBank = (c, r) => {
+      if (isDirt(c, r)) return true;
+      if (isWater(c, r) && (isDirt(c - 1, r) || isDirt(c + 1, r))) return true;
+      return false;
+    };
     const isCarpet = (c, r) => this.inBounds(c, r) && this._isCarpetKey(this.map.overlay[r][c]);
 
     for (let r = rMin; r <= rMax; r++) {
       for (let c = cMin; c <= cMax; c++) {
         if (isDirt(c, r)) {
-          this.map.ground[r][c] = `m_tile_${resolveDirtTile(isDirt, c, r)}`;
+          this.map.ground[r][c] = `m_tile_${resolveDirtTile(isDirtOrBank, c, r, "m")}`;
         } else if (isWater(c, r)) {
-          this.map.ground[r][c] = `m_tile_${resolveWaterTile(isWater, c, r)}`;
+          this.map.ground[r][c] = resolveWaterTileKey(isWater, isDirt, c, r);
         }
         if (isCarpet(c, r)) {
           const N = !isCarpet(c, r - 1);
