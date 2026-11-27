@@ -19,6 +19,13 @@ export class TownRenderer {
     this.staticCtx = this.staticCanvas.getContext("2d");
     this.rebakeStaticMap();
 
+    // Quarter-res offscreen lightmap canvas for smooth night darkness with warm carved light pools!
+    this.lightScale = 0.25;
+    this.lightCanvas = document.createElement("canvas");
+    this.lightCanvas.width = Math.ceil(WORLD_W * this.lightScale);
+    this.lightCanvas.height = Math.ceil(WORLD_H * this.lightScale);
+    this.lightCtx = this.lightCanvas.getContext("2d");
+
     // Ambient environmental particles (fireflies, golden ginkgo leaves, campfire sparks, cellar bubbles)
     this.particles = [];
     this._seedAmbientParticles();
@@ -251,9 +258,9 @@ export class TownRenderer {
 
     // 6. Combat & Ambient particles (sparks, shockwaves, smoke, ale splashes, confetti, leaves, fireflies)
     this._drawCombatParticles(ctx, state.director.particles);
-    this._drawAmbientParticles(ctx);
+    this._drawAmbientParticles(ctx, state.lighting?.nightness ?? 0.35);
 
-    // 7. Atmospheric Golden-Dusk Lighting & Flickering Torch/Spell Halos!
+    // 7. Dynamic Evening-to-Midnight Darkness Lightmap & Warm Flickering Torch/Spell Halos!
     this._drawLighting(ctx, state);
 
     // 8. World-space Floating UI (Sims Plumbob, Hover Nameplates, Speech & Thought Bubbles, Callouts)
@@ -709,7 +716,7 @@ export class TownRenderer {
     ctx.restore();
   }
 
-  _drawAmbientParticles(ctx) {
+  _drawAmbientParticles(ctx, nightness = 0.35) {
     ctx.save();
     for (const p of this.particles) {
       if (p.kind === "leaf") {
@@ -725,12 +732,14 @@ export class TownRenderer {
         ctx.arc(p.x, p.y, 1.8 * (1 - p.life * 0.5), 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === "firefly") {
+        // Fireflies gradually emerge and glow brighter as evening deepens!
+        const nightVis = Math.max(0.08, Math.min(1, nightness * 1.2));
         const fx = p.x + Math.sin(p.phase * 1.3) * 24;
         const fy = p.y + Math.cos(p.phase * 0.9) * 16;
-        const glow = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(p.phase * 3.1));
-        ctx.fillStyle = `rgba(235, 255, 145, ${glow * 0.85})`;
+        const glow = (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(p.phase * 3.1))) * nightVis;
+        ctx.fillStyle = `rgba(235, 255, 145, ${glow * 0.92})`;
         ctx.beginPath();
-        ctx.arc(fx, fy, p.radius, 0, Math.PI * 2);
+        ctx.arc(fx, fy, p.radius * (0.85 + nightness * 0.35), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -738,57 +747,86 @@ export class TownRenderer {
   }
 
   _drawLighting(ctx, state) {
-    // Subtle warm golden-dusk ambience that shifts gently over day cycle
-    const dusk = state.duskFactor; // 0.14 (warm golden hour) .. 0.36 (cozy lantern dusk)
-    ctx.save();
-    ctx.fillStyle = `rgba(18, 20, 42, ${dusk})`;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-    // Additive warm glows from torches, chandeliers, campfires, runes & spells!
-    ctx.globalCompositeOperation = "screen";
+    const lt = state.lighting || { r: 18, g: 20, b: 42, alpha: 0.22, nightness: 0.35 };
+    const inBuild = Boolean(state.editor && state.editor.active);
+    const darkAlpha = inBuild ? Math.min(0.24, lt.alpha) : lt.alpha;
+    const nightness = lt.nightness;
     const flicker = 0.93 + 0.07 * Math.sin(this.clock * 11.5) * Math.cos(this.clock * 5.7);
 
+    // Collect all active light sources (torches, chandeliers, campfires, runes, spells, projectiles)
+    const lights = [];
     for (const prop of this.map.props) {
       if (!prop.glow) continue;
       const g = prop.glow;
       const r = g.radius * (0.96 + 0.04 * Math.sin(this.clock * 7 + prop.x));
       const gy = prop.layer === "floor" ? prop.y : prop.y - prop.h * 0.55;
-      const grad = ctx.createRadialGradient(prop.x, gy, 6, prop.x, gy, r);
-      grad.addColorStop(0, `rgba(${g.color}, ${g.intensity * flicker})`);
-      grad.addColorStop(0.5, `rgba(${g.color}, ${g.intensity * 0.38 * flicker})`);
-      grad.addColorStop(1, `rgba(${g.color}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(prop.x, gy, r, 0, Math.PI * 2);
-      ctx.fill();
+      lights.push({ x: prop.x, y: gy, r, color: g.color, intensity: g.intensity * flicker, punch: 0.85 });
     }
+    // Gentle warm interior tavern ambiance so the main hall stays inviting even at deep midnight
+    lights.push({ x: 17.8 * TILE_SIZE, y: 8.0 * TILE_SIZE, r: 340, color: "255, 194, 118", intensity: 0.22 * flicker, punch: 0.65 });
 
     for (const fx of state.director.vfxList) {
       if (!fx.glow) continue;
-      const g = fx.glow;
-      const grad = ctx.createRadialGradient(fx.x, fx.y, 8, fx.x, fx.y, g.radius);
-      grad.addColorStop(0, `rgba(${g.color}, ${g.intensity})`);
-      grad.addColorStop(1, `rgba(${g.color}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(fx.x, fx.y, g.radius, 0, Math.PI * 2);
-      ctx.fill();
+      lights.push({ x: fx.x, y: fx.y, r: fx.glow.radius, color: fx.glow.color, intensity: fx.glow.intensity, punch: 0.95 });
     }
-
-    // Dynamic lighting halos around live Fireballs, Magic Bolts & Sonic Waves!
     for (const p of state.director.projectiles) {
       const col = p.kind === "fireball" ? "255, 138, 42" : p.kind === "magic" ? "110, 210, 255" : p.kind === "sonic" ? "196, 128, 255" : null;
       if (!col) continue;
-      const rad = p.kind === "fireball" ? 130 : 85;
-      const grad = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, rad);
-      grad.addColorStop(0, `rgba(${col}, 0.65)`);
-      grad.addColorStop(1, `rgba(${col}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-      ctx.fill();
+      const r = p.kind === "fireball" ? 140 : 90;
+      lights.push({ x: p.x, y: p.y, r, color: col, intensity: 0.7, punch: 0.92 });
     }
 
+    // 1. Render smooth darkness lightmap with carved warm pools around every flame & spell!
+    if (darkAlpha > 0.015) {
+      const lctx = this.lightCtx;
+      const s = this.lightScale;
+      const lw = this.lightCanvas.width;
+      const lh = this.lightCanvas.height;
+
+      lctx.save();
+      lctx.globalCompositeOperation = "source-over";
+      lctx.clearRect(0, 0, lw, lh);
+      lctx.fillStyle = `rgba(${lt.r}, ${lt.g}, ${lt.b}, ${darkAlpha})`;
+      lctx.fillRect(0, 0, lw, lh);
+
+      // Carve light pools cleanly out of the night darkness
+      lctx.globalCompositeOperation = "destination-out";
+      for (const L of lights) {
+        const lx = L.x * s;
+        const ly = L.y * s;
+        const lr = L.r * s * (1.05 + nightness * 0.25);
+        const grad = lctx.createRadialGradient(lx, ly, lr * 0.08, lx, ly, lr);
+        grad.addColorStop(0, `rgba(0, 0, 0, ${L.punch})`);
+        grad.addColorStop(0.55, `rgba(0, 0, 0, ${L.punch * 0.48})`);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        lctx.fillStyle = grad;
+        lctx.beginPath();
+        lctx.arc(lx, ly, lr, 0, Math.PI * 2);
+        lctx.fill();
+      }
+      lctx.restore();
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.lightCanvas, 0, 0, WORLD_W, WORLD_H);
+      ctx.restore();
+    }
+
+    // 2. Additive warm torchlight, hearth & spell glows (bloom richer as evening turns to night!)
+    const glowScale = 0.55 + nightness * 0.65;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (const L of lights) {
+      const inten = Math.min(0.92, L.intensity * glowScale);
+      const grad = ctx.createRadialGradient(L.x, L.y, 6, L.x, L.y, L.r);
+      grad.addColorStop(0, `rgba(${L.color}, ${inten})`);
+      grad.addColorStop(0.5, `rgba(${L.color}, ${inten * 0.36})`);
+      grad.addColorStop(1, `rgba(${L.color}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(L.x, L.y, L.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

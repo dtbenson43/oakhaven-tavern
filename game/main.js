@@ -29,7 +29,7 @@ class OakhavenGame {
     };
 
     this.simSpeed = 1;
-    this.gameMinutes = 18 * 60 + 10; // Starts at 18:10 Golden Dusk
+    this.gameMinutes = 18 * 60; // Starts at 18:00 Golden Hour and gradually deepens into night
     this.selectedChar = null;
     this.selectedProp = null;
     this.hoveredChar = null;
@@ -1027,18 +1027,67 @@ class OakhavenGame {
     }, 3400);
   }
 
+  _computeLightingState() {
+    const hours = (this.gameMinutes % 1440) / 60;
+    // Keyframed 24h cycle: [hour, r, g, b, darknessAlpha, nightness]
+    const keys = [
+      [0.0,   8, 12, 34, 0.68, 1.00], // Deep Midnight
+      [3.5,   9, 13, 36, 0.65, 0.96], // Late Night
+      [5.5,  32, 38, 72, 0.38, 0.56], // Misty Dawn
+      [7.2,  82, 56, 46, 0.12, 0.16], // Sunrise Glow
+      [9.0,  22, 26, 42, 0.03, 0.02], // Bright Morning
+      [15.5, 24, 24, 38, 0.03, 0.02], // Sunny Afternoon
+      [17.5, 92, 48, 32, 0.11, 0.18], // Late Golden Hour
+      [18.5, 68, 34, 48, 0.22, 0.36], // Amber Dusk
+      [19.5, 32, 26, 62, 0.38, 0.62], // Evening Twilight
+      [20.8, 16, 20, 48, 0.54, 0.84], // Candlelit Night
+      [22.5,  9, 13, 36, 0.66, 0.98], // Deep Night
+      [24.0,  8, 12, 34, 0.68, 1.00], // Wrap to Midnight
+    ];
+
+    let a = keys[0];
+    let b = keys[keys.length - 1];
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (hours >= keys[i][0] && hours <= keys[i + 1][0]) {
+        a = keys[i];
+        b = keys[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(0.001, b[0] - a[0]);
+    const t = Math.max(0, Math.min(1, (hours - a[0]) / span));
+    // Smoothstep easing for ultra-gradual dusk transition
+    const s = t * t * (3 - 2 * t);
+    const lerp = (u, v) => u + (v - u) * s;
+
+    return {
+      r: Math.round(lerp(a[1], b[1])),
+      g: Math.round(lerp(a[2], b[2])),
+      b: Math.round(lerp(a[3], b[3])),
+      alpha: lerp(a[4], b[4]),
+      nightness: lerp(a[5], b[5]),
+    };
+  }
+
   _updateClockUI() {
     const day = Math.floor(this.gameMinutes / (24 * 60)) + 1;
     const minsOfDay = Math.floor(this.gameMinutes) % (24 * 60);
     const hh = String(Math.floor(minsOfDay / 60)).padStart(2, "0");
     const mm = String(minsOfDay % 60).padStart(2, "0");
+    const h = minsOfDay / 60;
     const phase =
-      minsOfDay >= 17 * 60 && minsOfDay < 20 * 60
+      h >= 17.5 && h < 19.0
         ? "Golden Dusk"
-        : minsOfDay >= 20 * 60 || minsOfDay < 5 * 60
+        : h >= 19.0 && h < 20.5
+        ? "Evening Twilight"
+        : h >= 20.5 && h < 23.0
         ? "Candlelit Night"
-        : minsOfDay < 11 * 60
-        ? "Morning Mist"
+        : h >= 23.0 || h < 4.5
+        ? "Deep Midnight"
+        : h < 7.0
+        ? "Misty Dawn"
+        : h < 11.5
+        ? "Bright Morning"
         : "Sunny Afternoon";
     this.uiRefs.clockDisplay.textContent = `Day ${day} · ${hh}:${mm} · ${phase}`;
   }
@@ -1075,9 +1124,9 @@ class OakhavenGame {
     this._clampCamera();
     this.uiRefs.zoomReadout.textContent = `${Math.round(this.camera.zoom * 100)}%`;
 
-    // 2. Advance simulation
+    // 2. Advance simulation (~2.2 in-game mins/sec so evening visibly deepens into candlelit night!)
     if (simDt > 0) {
-      this.gameMinutes += simDt * 1.4;
+      this.gameMinutes += simDt * 2.2;
       this.director.update(simDt, this.assets);
       for (const ch of this.chars) {
         ch.update(simDt, this.map, this.assets, this.chars);
@@ -1086,9 +1135,7 @@ class OakhavenGame {
       this.renderer.updateAmbient(simDt);
     }
 
-    // Gentle dusk factor (keeps village warmly golden-to-candlelit so everything stays readable!)
-    const duskWave = 0.5 + 0.5 * Math.sin((this.gameMinutes - 18 * 60) * 0.012);
-    const duskFactor = 0.14 + duskWave * 0.2;
+    const lighting = this._computeLightingState();
 
     // 3. Render World
     this.renderer.render(this.camera, {
@@ -1099,7 +1146,7 @@ class OakhavenGame {
       selectedProp: this.selectedProp,
       hoveredChar: this.hoveredChar,
       hoveredProp: this.hoveredProp,
-      duskFactor,
+      lighting,
     });
 
     // 4. Periodic UI sync (throttled lightly for smooth performance)
