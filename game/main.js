@@ -165,6 +165,18 @@ class OakhavenGame {
   }
 
   _setupControls() {
+    // Auto-unlock audio cleanly on first tap/click anywhere on the game (unless user manually muted!)
+    const autoUnlockAudio = (e) => {
+      if (e.target.closest("#soundToggleBtn")) return;
+      if (this.sound.unlockFromGesture()) {
+        this._syncSoundBtn();
+      }
+    };
+    window.addEventListener("pointerdown", autoUnlockAudio, { passive: true });
+    window.addEventListener("keydown", () => {
+      if (this.sound.unlockFromGesture()) this._syncSoundBtn();
+    }, { passive: true });
+
     // Prevent context menu on canvas so right-drag smoothly pans in Build Mode
     this.canvas.addEventListener("contextmenu", (e) => {
       if (this.editor?.active) e.preventDefault();
@@ -774,10 +786,15 @@ class OakhavenGame {
     });
   }
 
-  _toggleSound() {
-    const on = this.sound.toggle();
+  _syncSoundBtn() {
+    const on = this.sound.enabled;
     this.uiRefs.soundToggleBtn.textContent = on ? "🔊" : "🔇";
     this.uiRefs.soundToggleBtn.classList.toggle("active", on);
+  }
+
+  _toggleSound() {
+    this.sound.toggle();
+    this._syncSoundBtn();
   }
 
   _toggleFollow() {
